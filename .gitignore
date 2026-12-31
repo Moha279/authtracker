@@ -1,0 +1,39 @@
+# Dependencies & build output
+node_modules/
+dist/
+.wrangler/
+
+# Local secrets & runtime data
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+data/
+wrangler.toml
+!wrangler.example.toml
+!wrangler.test.toml
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key
+authtracker-backup-*.json
+
+# Local agent, research & marketing directories
+.claude/
+.remember/
+.superpowers/
+.playwright-mcp/
+graphify-out/
+AGENTS.md
+CLAUDE.md
+marketing/
+
+# Temp & OS files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+# Test-only config: same as wrangler.toml but without assets, so tests
+# do not need a prior `npm run build`.
+name = "authtracker-test"
+main = "src/worker/index.ts"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "authtracker"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+RP_ID = "localhost"
+RP_ORIGIN = "http://localhost:8787"
+SETUP_SECRET = "test-setup-secret"
