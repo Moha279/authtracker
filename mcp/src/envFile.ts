@@ -77,7 +77,7 @@ export function checkEnvPath(p: string, platform: NodeJS.Platform = process.plat
     if (!path.posix.isAbsolute(p)) throw new Error('The path must be absolute (the full path to the .env file)')
     file = path.posix.resolve(p)
   }
-  const name = path.basename(file)
+  const name = (platform === 'win32' ? path.win32 : path.posix).basename(file)
   if (!ENV_FILE.test(name)) throw new Error('Only a file named .env or .env.<letters/digits> can be written')
   if (COMMITTED_KIND.test(name)) throw new Error('Example/sample/template files are usually committed to git; write real keys to .env or .env.local instead')
   return file
