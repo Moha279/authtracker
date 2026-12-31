@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AuthTracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A private, single-user vault for your API keys, and a record of how you sign in to every account. You host it yourself, and it works on desktop and phone.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AuthTracker: a private vault for your API keys">
+  <meta property="og:description" content="Keys are encrypted in your browser before they are stored. It also remembers how you sign in to every account.">
+  <meta name="theme-color" content="#1f49bd">
+  <link rel="icon" type="image/png" href="site/img/icon.png">
+  <link rel="stylesheet" href="site/styles.css">
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="mark" viewBox="0 0 44 54"><path fill="currentColor" fill-rule="evenodd" d="M0 0H44V27L22 54L0 27ZM22 17a4.6 4.6 0 0 0-1.9 8.8V38h3.8V25.8a4.6 4.6 0 0 0-1.900-8.8Z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#main"><svg aria-hidden="true"><use href="#mark"/></svg>AuthTracker</a>
+    <nav aria-label="Page sections">
+      <a href="#lock">Try the lock</a>
+      <a href="#logins">Logins</a>
+      <a href="#keys">Keys</a>
+      <a href="#ai">AI tools</a>
+      <a href="#honest">What is encrypted</a>
+    </nav>
+    <a class="btn small" data-get href="#run">Run it yourself</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="story" id="story" aria-label="Follow one key">
+<div class="view" id="view">
+<div class="hero" id="hero">
+  <div class="wrap hero-top">
+    <h1><span class="ln">Where did I put</span> <span class="ln">that key?</span></h1>
+    <div class="hero-say">
+      <p>AuthTracker is a private vault for your API keys, and a record of how you sign in to every account. One person, your own server, on desktop and phone.</p>
+      <div class="actions">
+        <a class="btn" data-get href="#run">See how to run it</a>
+        <a class="link" href="#lock">Try the lock</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="split" id="split">
+    <div class="side you">
+      <div class="wrap">
+        <p class="side-name">What you see</p>
+        <ul>
+          <li><span class="prov"><i class="av stripe">S</i>Stripe</span><span class="lab">Secret key</span><span class="env test">Test</span><code>•••• 7Qx2</code><span class="note">Webshop</span><span class="var">STRIPE_SECRET_KEY</span></li>
+          <li><span class="prov"><i class="av openai">O</i>OpenAI</span><span class="lab">Secret key</span><span class="env none">No environment</span><code>•••• 31Kd</code><span class="note">Support bot</span><span class="var">OPENAI_API_KEY</span></li>
+          <li><span class="prov"><i class="av supabase">S</i>Supabase</span><span class="lab">Secret key</span><span class="env dev">Development</span><code>•••• 88Pq</code><span class="note">Webshop</span><span class="var">SUPABASE_SECRET_KEY</span></li>
+          <li><span class="prov"><i class="av github">G</i>GitHub</span><span class="lab">Token</span><span class="env none">No environment</span><code>•••• 72Hs</code><span class="note">Release script</span><span class="var">GITHUB_TOKEN</span></li>
+          <li><span class="prov"><i class="av cloudflare">C</i>Cloudflare</span><span class="lab">API token</span><span class="env none">No environment</span><code>•••• 05Vn</code><span class="note">Deploys</span><span class="var">CLOUDFLARE_API_TOKEN</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="side server">
+      <div class="wrap">
+        <p class="side-name">The server stores</p>
+        <ul>
+          <li><code class="cipher">v1.lUv5Z0b1RoCQsJ50.WYNannuTT58z0vPIgp3kvIUvXJmC7jdBIaFc6d3GiTf/hodxIYLszKI6uRzzZBgmoZYAFlJ0ZFY8jDqWUzXgwyfp2qsmWpyR3GZBv76GBKB3KCXNZfiJPW2iGwhduOvrBpbZ4+tFlTIZxA6410VpBxXGsB71gU9VHThxsK5rlVbN0c3j9iJrrCh9g+v4ICBT8yHPskvhlmSm3HoH3tjHymsqInXMdpslT2rbSAwgucTQQPxx7zoBiHm/9ZGoziBXZZo9jXMGUTar7zOM</code><span class="prov">Stripe<i class="av stripe">S</i></span></li>
+          <li><code class="cipher">v1.V+9IJ+mSyorl9Vd+.ifbJTbxQje/K2s4jn0gCo8F84TfqBdZZrGko+D2hzkqI6Zip8GwddPwEbh3bIvjr9E7O0BwwFDTv2KZsKhaq5qtq+M3V8kn5wywSgPBmY+kH9lEpE8ie9L+ZiUYK1FoNaLX8b8Qk0nRRtyb/ZHYR+jPinIDMkA7Y6NUGg4t00Ww9ZieSppyZFNbsK7dPks8XI2GE3mS3i7ttaSjm4zvBHPAthTdb2rI1MCnutrURz1s5o3bFe66wbfydPY9JuLXzdeGdRXSSPbc+oEo6</code><span class="prov">OpenAI<i class="av openai">O</i></span></li>
+          <li><code class="cipher">v1.HEt2/rbXhNbf5vJe.p3zEHBGABcZs1tMwSbUNnmOc0S9pApLsq9h/ijULzp9HbJ+CiIfaAKqeSMDB6aADNpAFAcYh8HgVAYbiPCfTxRZkcHlJNM2GSctPlGzchyf5hd47SaIkliUfgFI1k3pjH5R7ZwFQnKasT9xHIQUAwdiwhWS3PmXmw/FR8dlvO0p4tarygLLIjbG8XJhXbteoG21igEC+OgReQRikWTfgBn+OsMYkfEqreXBINC+/vQJU26W+f6RC8lWti0EYst7I9QACEdxphV/VJMEp</code><span class="prov">Supabase<i class="av supabase">S</i></span></li>
+          <li><code class="cipher">v1.5qvFWBzNR/9HoUnA.jbHKsOf2GpJvRkQahlWo2sK100I9+UGEUovOVaYGvNfXircC8fm4yAs1AqQ4t1ktfczQZyqr+O1xr09pSxyFjgqFiZtvolMwiXI6mEkt7izuR8sgZx8zJ6Qd7I6BsqD3IwMCHJQXrepe4sZNuFuou5+3JBuME/sS4IOXaMHk0UFxIvSo+POIzGGuBJqeOVth5vqYT6YB48BYQvPw7fdzOhdcKQzbfxt3xGcOxJmEudeAne+5GMvBgD5TFUc5x5GuV9cjs9yXM+rTsD9t</code><span class="prov">GitHub<i class="av github">G</i></span></li>
+          <li><code class="cipher">v1./5kNsB5fiJjmF5W4.Y93AmcX1sq5bFXYGO3xAL/LOJm0yO+gWQ1Oi9nLlLK+nIQbofTnHCZ5WZlqV0OjE7+iqs9NCUEVy4rkVyrVILByRS2NGD/vy94puw9jY3PIIsPP9FvlkZm1BAQ1zn+i1POJ/EgRG7G1JIOXXTfEtfVM0kVnW9CaC5gH5fadzwUooYtLoUUog8IDfwO7m7UuKJM4RM5zXH+zdCRdto1TVMIWsIaoerne7rrWSIJfPX8xnNeMFYFqiHh3DwD/mEbOQKTpXQIQvxROws040</code><span class="prov">Cloudflare<i class="av cloudflare">C</i></span></li>
+        </ul>
+      </div>
+    </div>
+    <input type="range" id="divider" min="0" max="1000" value="500" aria-label="Move the line between what you see and what the server stores">
+    <div class="line" id="line" aria-hidden="true"><svg><use href="#mark"/></svg></div>
+  </div>
+  <p class="wrap split-note"><span class="hint">Move the lens to read. Scroll to follow one key.</span><span class="rest"><span class="js-only">Drag the line. </span>Your browser locks each key before it leaves your device. Only the provider name stays readable on the server. Sample data, real AES-256-GCM text.</span></p>
+</div>
+
+<ol class="steps wrap" id="steps">
+  <li><div class="fig" aria-hidden="true"><code>demo_not_a_real_key_7Qx2</code></div>
+    <h2>This is one key</h2><p>You paste it into your browser. It is readable here, and nowhere else.</p></li>
+  <li><div class="fig" aria-hidden="true"><b>600,000</b></div>
+    <h2>Your vault password turns 600,000 times</h2><p>Slow on purpose, so guessing is slow too. The app uses PBKDF2 for this. <span id="story-ms">The rings are a picture of it.</span></p></li>
+  <li><div class="fig" aria-hidden="true"><code>demo_not_a_real_</code><code>key_7Qx2</code></div>
+    <h2>The result is the key that locks yours</h2><p>AES-256-GCM works in blocks of 16 bytes. Twelve random bytes go in front, new every time.</p></li>
+  <li><div class="fig" aria-hidden="true"><code class="wrapped">v1.p6DVZGP/jQ6kGnG+.t4n5gO0YsE+MqIhqHGT+dEJHuKAgxT8AsRVkaU+w4gSGfGknG4VKLw==</code></div>
+    <h2>Only this crosses the line</h2><p>Your vault password stays on your device.</p></li>
+  <li><div class="fig rows" aria-hidden="true"><code>v1.lUv5Z0b1RoCQsJ50.WYNannuTT58z0vPIgp3kvIUvXJmC7jdBIaFc6d3GiTf/hodxIYLszKI6uRzzZBgmoZYAFlJ0ZFY8jDqWUzXgwyfp2qsmWpyR3GZBv76GBKB3KCXNZfiJPW2iGwhduOvrBpbZ4+tFlTIZxA6410VpBxXGsB71gU9VHThxsK5rlVbN0c3j9iJrrCh9g+v4ICBT8yHPskvhlmSm3HoH3tjHymsqInXMdpslT2rbSAwgucTQQPxx7zoBiHm/9ZGoziBXZZo9jXMGUTar7zOM</code><code>v1.V+9IJ+mSyorl9Vd+.ifbJTbxQje/K2s4jn0gCo8F84TfqBdZZrGko+D2hzkqI6Zip8GwddPwEbh3bIvjr9E7O0BwwFDTv2KZsKhaq5qtq+M3V8kn5wywSgPBmY+kH9lEpE8ie9L+ZiUYK1FoNaLX8b8Qk0nRRtyb/ZHYR+jPinIDMkA7Y6NUGg4t00Ww9ZieSppyZFNbsK7dPks8XI2GE3mS3i7ttaSjm4zvBHPAthTdb2rI1MCnutrURz1s5o3bFe66wbfydPY9JuLXzdeGdRXSSPbc+oEo6</code><code>v1.HEt2/rbXhNbf5vJe.p3zEHBGABcZs1tMwSbUNnmOc0S9pApLsq9h/ijULzp9HbJ+CiIfaAKqeSMDB6aADNpAFAcYh8HgVAYbiPCfTxRZkcHlJNM2GSctPlGzchyf5hd47SaIkliUfgFI1k3pjH5R7ZwFQnKasT9xHIQUAwdiwhWS3PmXmw/FR8dlvO0p4tarygLLIjbG8XJhXbteoG21igEC+OgReQRikWTfgBn+OsMYkfEqreXBINC+/vQJU26W+f6RC8lWti0EYst7I9QACEdxphV/VJMEp</code></div>
+    <h2>Which one is yours?</h2><p>The server cannot tell. It only knows the provider name.</p></li>
+  <li><div class="fig" aria-hidden="true"><code>demo_not_a_real_key_7Qx2</code></div>
+    <h2>Your phone can open it</h2><p>A passkey signs you in. The vault password opens the key.</p></li>
+</ol>
+
+<p class="counter" id="counter" aria-hidden="true">0</p>
+<div class="handset" id="handset" aria-hidden="true" hidden><p>AuthTracker</p><p class="tick t1">Passkey</p><p class="tick t2">Vault password</p></div>
+<a class="skip-story" href="#lock">Skip the story</a>
+</div>
+</section>
+
+<section class="lock" id="lock">
+  <div class="half">
+      <h2>Lock a key yourself</h2>
+      <p class="lead">The same steps as the app, here in your browser. Nothing you type is sent or saved. Use a made-up key anyway.</p>
+      <form id="lock-form" autocomplete="off">
+        <label for="demo-key">A made-up key</label>
+        <input id="demo-key" type="text" value="demo_not_a_real_key_7Qx2" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <label for="demo-pass">A made-up vault password</label>
+        <input id="demo-pass" type="text" value="paper boat lantern" maxlength="120" minlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="pass-help">
+        <p class="help" id="pass-help">At least 8 characters, like in the app.</p>
+        <button class="btn blue" type="submit">Lock it</button>
+        <noscript><p class="help">This demo needs JavaScript. The result beside it is a real example.</p></noscript>
+      </form>
+  </div>
+      <div class="vault" id="vault">
+        <p class="vault-name">What the server would store</p>
+        <p class="stored" id="stored"><span class="p-v">v1</span>.<span class="p-iv">p6DVZGP/jQ6kGnG+</span>.<span class="p-data">t4n5gO0YsE+MqIhqHGT+dEJHuKAgxT8AsRVkaU+w4gSGfGknG4VKLw==</span></p>
+        <a class="btn small" id="follow" href="#your-key" hidden>Follow your key through the story</a>
+        <dl class="parts">
+          <div><dt class="p-v">v1</dt><dd>the format</dd></div>
+          <div><dt class="p-iv">12 random bytes</dt><dd>new every time you save</dd></div>
+          <div><dt class="p-data">your key, locked</dt><dd>with AES-256-GCM</dd></div>
+        </dl>
+        <p class="took" id="took" role="status">Your password goes through 600,000 rounds of PBKDF2 first. That is slow on purpose, so guessing is slow too.</p>
+        <form id="open-form" autocomplete="off">
+          <label for="open-pass">Now open it again</label>
+          <div class="row">
+            <input id="open-pass" type="text" value="paper boat lamp" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="btn" type="submit">Open</button>
+          </div>
+          <p class="open-result" id="open-result" role="status">The password filled in here is wrong. Try it, then type the one you locked with.</p>
+        </form>
+      </div>
+</section>
+
+<section class="logins" id="logins">
+  <div class="wrap">
+    <div class="which">
+      <div>
+        <h2>Which button did you press?</h2>
+        <p class="lead">Months later, nobody remembers. AuthTracker writes it down for you.</p>
+        <div class="ask js-only">
+          <label for="site">Do I have an account at…</label>
+          <input id="site" type="search" autocomplete="off" spellcheck="false" placeholder="Type a site">
+          <div class="sites" id="sites" role="group" aria-label="Sample logins"></div>
+        </div>
+      </div>
+      <ul class="ways" id="ways" aria-hidden="true"><li class="lit">Google</li><li>GitHub</li><li>Apple</li><li>email</li><li>passkey</li></ul>
+    </div>
+    <div class="answer" id="answer" aria-live="polite">
+      <p class="said">You sign in to <b>Figma</b> with <b>Google</b>, as <b>sam.work@example.com</b>.</p>
+      <dl>
+        <div><dt>Second step</dt><dd>None yet</dd></div>
+        <div><dt>Recovery codes</dt><dd>Not noted</dd></div>
+        <div><dt>Workspace</dt><dd>Northlight Studio</dd></div>
+      </dl>
+    </div>
+    <p class="fine">Sample logins. AuthTracker never stores website passwords. You can import and export the list as CSV.</p>
+  </div>
+</section>
+
+<section class="keys" id="keys">
+  <div class="desk-scene" id="desk-scene">
+  <div class="wrap">
+    <div class="head">
+      <h2>From vault to project in one copy</h2>
+      <p>Each key knows its environment, its <code>.env</code> name, where you use it and when it expires.</p>
+    </div>
+    <div class="clip-scene">
+      <div class="paper" id="paper">
+        <div class="paper-top">
+          <div class="seg js-only" role="group" aria-label="Environment">
+            <button type="button" data-env="test" aria-pressed="true">Test</button>
+            <button type="button" data-env="live" aria-pressed="false">Live</button>
+          </div>
+          <p class="paper-name">What lands on your clipboard</p>
+        </div>
+        <pre id="env-lines" tabindex="0" aria-label="Stripe keys as .env lines"><span class="el"><b>STRIPE_PUBLISHABLE_KEY</b>=<i>demo_not_a_real_key_pub_1Ab9</i></span>
+<span class="el"><b>STRIPE_SECRET_KEY</b>=<i>demo_not_a_real_key_7Qx2</i></span>
+<span class="el"><b>STRIPE_WEBHOOK_SECRET</b>=<i>demo_not_a_real_key_44Lm</i></span></pre>
+        <button class="btn blue js-only" type="button" id="copy-env">Copy as .env</button>
+      </div>
+      <div class="clipboard">
+        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90"/><circle id="ring" cx="100" cy="100" r="90" pathLength="1"/></svg>
+        <p class="secs" aria-hidden="true"><b id="secs">60</b><span>seconds</span></p>
+        <p id="copy-say" role="status">The app clears a copied key from the clipboard after 60 seconds, where the browser allows it.</p>
+      </div>
+    </div>
+  </div>
+  </div>
+  <div class="wrap upkeep">
+      <div class="attention">
+        <h3>Needs attention</h3>
+        <ul>
+          <li><span>Cloudflare, API token</span><em>expired 3 days ago</em></li>
+          <li><span>Stripe, webhook secret</span><em>expires in 9 days</em></li>
+          <li><span>OpenAI, secret key</span><em>delete old key in 4 days</em></li>
+        </ul>
+        <p>Keys show up here 30 days before they expire.</p>
+      </div>
+    <div class="swap">
+      <div class="swap-say">
+        <h3>Replace a key without breaking anything</h3>
+        <p>Paste the new key. The old one stays for 7 days, so you can update your apps first.</p>
+      </div>
+      <div class="lanes" role="img" aria-label="The new key is used from today on. The old key is kept for 7 days, then it is on the list to delete.">
+        <div class="days" aria-hidden="true"><span>Today</span><span>Day 7</span></div>
+        <div class="lane new" aria-hidden="true"><span>New key</span></div>
+        <div class="lane old" aria-hidden="true"><span>Old key, still there</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ai" id="ai">
+  <div class="stage" id="stage">
+    <div class="wrap">
+      <div class="head">
+        <h2>Let your AI set up the keys without showing it the secrets</h2>
+        <p>Claude Code asks for the keys by name. AuthTracker's MCP server writes them to your disk, past the AI.</p>
+      </div>
+      <div class="flow" id="flow">
+        <div class="source">
+          <p class="pane-name">Your vault</p>
+          <p><b>Stripe</b> <span class="env test">Test</span></p>
+          <p>Secret key</p>
+          <p>Webhook secret</p>
+          <p>Publishable key</p>
+          <p class="by">AuthTracker's program on your computer opens them.</p>
+        </div>
+        <div class="term">
+          <p class="pane-name">What Claude Code sees</p>
+          <div class="term-in">
+            <p class="me">Add the Stripe test keys to this project.</p>
+            <p class="tool">get_provider <span>Stripe</span></p>
+            <p class="out">STRIPE_PUBLISHABLE_KEY <span>value: <u>demo_not_a_real_key_pub_1Ab9</u></span></p>
+            <p class="out">STRIPE_SECRET_KEY <span>last4: <u>7Qx2</u></span></p>
+            <p class="out">STRIPE_WEBHOOK_SECRET <span>last4: <u>44Lm</u></span></p>
+            <p class="tool">write_env <span>Stripe, test, C:\code\webshop\.env</span></p>
+            <p class="out">written: 3 names</p>
+            <p class="say">Done. Your .env has the three Stripe test keys.</p>
+          </div>
+        </div>
+        <div class="file">
+          <p class="pane-name">C:\code\webshop\.env on your disk</p>
+          <div class="file-in">
+            <p class="fl old">PORT=3000</p>
+            <p class="fl add">STRIPE_PUBLISHABLE_KEY=<wbr><u>demo_not_a_real_key_pub_1Ab9</u></p>
+            <p class="fl add">STRIPE_SECRET_KEY=<wbr><u>demo_not_a_real_key_7Qx2</u></p>
+            <p class="fl add">STRIPE_WEBHOOK_SECRET=<wbr><u>demo_not_a_real_key_44Lm</u></p>
+          </div>
+        </div>
+        <svg class="route" id="route" aria-hidden="true"><path id="route-edge" d="M0 0"/><path id="route-line" d="M0 0"/><path id="route-in" d="M0 0"/><text><textPath id="cargo" href="#route-line">demo_not_a_real_key_7Qx2&#160;&#160;&#160;demo_not_a_real_key_44Lm</textPath></text></svg>
+      </div>
+    </div>
+  </div>
+  <div class="wrap ai-facts">
+    <div class="tools">
+      <h3>Five tools it gets</h3>
+      <dl>
+        <div><dt>list_providers</dt><dd>Your providers, their environments and how many keys expire soon</dd></div>
+        <div><dt>get_provider</dt><dd>One provider's keys, with secrets cut to the last 4 characters</dd></div>
+        <div><dt>find_login</dt><dd>Which email and sign-in method you used</dd></div>
+        <div><dt>expiring</dt><dd>Keys that have expired or will soon</dd></div>
+        <div><dt>write_env</dt><dd>Writes one environment's keys into a <code>.env</code> file</dd></div>
+      </dl>
+    </div>
+    <div class="limits">
+      <h3>What the AI can see</h3>
+      <p>Names, labels, notes, logins and email addresses. Also the full value of keys that are not secret: publishable keys, client IDs, access key IDs and project IDs.</p>
+      <h3>When it may write a file</h3>
+      <ul>
+        <li>If git would commit the file, nothing is written.</li>
+        <li>Live or production keys need your yes first. So does any folder outside a git project.</li>
+        <li>An existing file is backed up before it changes.</li>
+        <li>Setup can also stop Claude Code from reading <code>.env</code> files. That covers the common ways to read them, not every possible command.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="honest" id="honest">
+  <div class="wrap">
+    <div class="head">
+      <h2>What is encrypted, and what is not</h2>
+      <p>Someone who gets into the database can read the lower rows. They cannot read the upper ones without your vault password.</p>
+    </div>
+    <table>
+      <caption class="sr">How each kind of data is stored on the server</caption>
+      <thead><tr><th scope="col">You save</th><th scope="col">The server holds</th></tr></thead>
+      <tbody class="locked">
+        <tr><th scope="row">Keys, their labels, environments, .env names, notes, expiry dates and where you use them</th><td><b>Encrypted</b><code aria-hidden="true">v1.B6gqltamhvdibkpr.YII9dZNF33jVVIjdwiLs73TcZXTODvzYYxNPMyq8v418EwHtMFkIHsMQBEoabGL5oM1TNmjPq7oKXS5ePj+HzKhS3ugIjKz8y0s++fuufMZIZXDBkwxaM7UqjpfNsZHjoSSybCxPENbaSC45pXYA0wmUOlCDLF7WIRqBqZ5/TO4pMQH2VP7ABArmJbp1kHlE/Me97Qt8qtNcZjTahZE4Oel0jRmVRTfo5g6MOLcC8kaJop8Oj4eTzcktJ7vJIUgbPmUCB1FGxVfz14oG</code></td></tr>
+        <tr><th scope="row">Provider details: linked login, organisation, dashboard link, notes</th><td><b>Encrypted</b><code aria-hidden="true">v1.cwlmDzZ+3/4mvf9M.wCJynTa8hu0IXy8ef8WF1Rby0vcSaUOE3qzZCDPS4q2zaWNXCRjCoKuc0MMhfR0aTRibiwBwmKlqSid45OMERidvmmdqStUTAQhWB/BUzFgL0inoD5IWDEQImPkuYcdKVtnrU2b9KGw8mfR8TgEkCDUfzwZTqqugGR4KAy+NNWZqT2t49dgUsXIzZyU0+wtfm2712lFkx9sqNqpTCehkyDOcjrCHz+PbFlkiNnGn2M7Fmv8MHas44XJgxiVjGf5k/wFvNea8k1732PDZ</code></td></tr>
+      </tbody>
+      <tbody class="open">
+        <tr><th scope="row">Provider names</th><td><b>Plain text</b><span>Stripe</span></td></tr>
+        <tr><th scope="row">Logins: site, address, email, sign-in methods, second step, where recovery codes are, workspace, billing</th><td><b>Plain text</b><span>Figma, sam.work@example.com, Google</span></td></tr>
+      </tbody>
+      <tbody class="never">
+        <tr><th scope="row">Your vault password</th><td><b>Nothing</b><span>It is never sent and never stored</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">So keep secrets out of the login fields. Backup files work the same way: keys stay locked, provider names and logins can be read.</p>
+  </div>
+</section>
+
+<section class="warn" id="warn">
+  <div class="warn-fill"><div class="wrap">
+    <h2>If you forget the vault password, nobody can reset it.</h2>
+    <p>Your keys cannot be recovered without it. Write it down and keep it somewhere safe.</p>
+  </div></div>
+</section>
+
+<section class="devices" id="devices">
+  <div class="wrap">
+    <div class="head">
+      <h2>The same vault on your desk and in your pocket</h2>
+      <p>Install it on your home screen. Every device that opens your address shares the same data.</p>
+    </div>
+    <div class="shots" id="shots">
+      <img class="desk" src="images/keys.webp" width="2480" height="1720" alt="AuthTracker on a desktop: a list of providers, a Needs attention box, and the Stripe page with live and test keys, each with a Copy button." loading="lazy">
+      <img class="phone" src="images/m-provider.webp" width="780" height="1600" alt="AuthTracker on a phone: the Stripe page with its login, live and test keys." loading="lazy">
+    </div>
+    <div class="pair">
+      <div>
+        <h3>Add a device</h3>
+        <ol>
+          <li>On a device you already use, open the gear menu and choose <b>Add a device</b>.</li>
+          <li>Type the 12-character code on the new one. It works for 10 minutes.</li>
+          <li>Create a passkey there and enter your vault password.</li>
+        </ol>
+      </div>
+      <div class="code" id="code" role="img" aria-label="Sample device code, 7K2M Q9XD 4HTB"><span>7K2M</span><span>Q9XD</span><span>4HTB</span></div>
+      <ul class="facts">
+        <li><b>No login password.</b> You sign in with a passkey: fingerprint, face or PIN.</li>
+        <li><b>It locks itself</b> after 5 minutes away, or when you press Lock now.</li>
+        <li><b>Phones need HTTPS.</b> The Cloudflare setup below gives you that.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="run" id="run">
+  <div class="wrap">
+    <div class="head">
+      <h2>Run it yourself</h2>
+      <p>Your keys live where you put them. Start on your computer, and move online when you want it on your phone.</p>
+    </div>
+    <div class="tabs js-only" role="tablist" aria-label="Where to run AuthTracker">
+      <button type="button" role="tab" id="tab-pc" aria-controls="pane-pc" aria-selected="true">On your computer</button>
+      <button type="button" role="tab" id="tab-cf" aria-controls="pane-cf" aria-selected="false" tabindex="-1">On Cloudflare</button>
+    </div>
+    <div class="pane" id="pane-pc" role="tabpanel" aria-labelledby="tab-pc">
+      <div class="pane-say">
+        <h3>On your computer</h3>
+        <p>You need Node.js 22.13 or newer. No account and no cloud.</p>
+        <ol>
+          <li>In the AuthTracker folder, run the two commands. On Windows you can double-click <code>start.cmd</code> instead of the second one.</li>
+          <li>Open <code>http://localhost:8787</code> and enter the setup secret that the app prints.</li>
+          <li>Create your passkey, then choose a vault password.</li>
+        </ol>
+        <p>It listens on your computer only, and saves a copy of the database every day. The newest 14 are kept.</p>
+      </div>
+      <div class="cmd"><pre tabindex="0" aria-label="Commands for your computer">npm install
+npm start</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
+    </div>
+    <div class="pane" id="pane-cf" role="tabpanel" aria-labelledby="tab-cf">
+      <div class="pane-say">
+        <h3>On your Cloudflare account</h3>
+        <p>This gives you an HTTPS address that also works on your phone.</p>
+        <ol>
+          <li>Log in and create the database.</li>
+          <li>Copy <code>wrangler.example.toml</code> to <code>wrangler.toml</code>, then set the printed <code>database_id</code> and your own address. Choose the final address now: a passkey only works on the address it was made for.</li>
+          <li>Create the tables, deploy, and set a setup secret of 20 or more random characters.</li>
+          <li>Open your address, create your passkey and choose a vault password.</li>
+        </ol>
+      </div>
+      <div class="cmds">
+      <div class="cmd"><p>First</p><pre>npx wrangler login
+npx wrangler d1 create authtracker</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
+      <div class="cmd"><p>After you edit <code>wrangler.toml</code></p><pre>npx wrangler d1 migrations apply DB --remote
+npm run deploy
+npx wrangler secret put SETUP_SECRET</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="faq">
+  <div class="wrap faq-in">
+    <h2>Questions</h2>
+    <div>
+      <details><summary>Is this a password manager?</summary><p>No. It holds API keys and other developer credentials, and it notes how you sign in to websites. It never stores website passwords.</p></details>
+      <details><summary>Can my team share one vault?</summary><p>No. Each AuthTracker has one owner. You can use it on several devices of your own.</p></details>
+      <details><summary>What happens if I lose my device?</summary><p>Your data stays on your server. Sign in from another device you added. If you have none left, there is a reset command for the owner. After it you set up a new passkey, and your vault password unlocks the same keys.</p></details>
+      <details><summary>Which services does it know?</summary><p>It has templates for Stripe, OpenAI, Anthropic, AWS, GitHub, Google OAuth, Supabase, Cloudflare and Clerk. You can add any other provider yourself.</p></details>
+      <details><summary>How do I back it up?</summary><p>Choose Download encrypted backup in the gear menu. Keys stay encrypted in the file. Provider names and logins can be read, so keep the file private.</p></details>
+      <details><summary>Do I need the AI part?</summary><p>No. The MCP server is optional. You can disconnect it later and revoke its code in the app.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <section class="closing" id="closing" aria-label="Get started">
+    <p class="closing-cipher" id="closing-cipher" aria-hidden="true">v1.5qvFWBzNR/9HoUnA.jbHKsOf2GpJvRkQahlWo2sK100I9+UGEUovOVaYGvNfXircC8fm4yAs1</p>
+    <div class="closing-plain" id="closing-plain">
+      <h2>Right here.</h2>
+      <p>Keep your keys in one place that you control.</p>
+      <a class="btn" data-get href="#run">See how to run it</a>
+    </div>
+  </section>
+  <nav class="wrap" aria-label="Footer">
+    <a href="#story">Follow one key</a><a href="#lock">Try the lock</a><a href="#logins">Logins</a><a href="#keys">Keys</a><a href="#ai">AI tools</a><a href="#honest">What is encrypted</a><a href="#devices">Devices</a><a href="#run">Run it yourself</a>
+  </nav>
+</footer>
+
+<script src="site/vendor/gsap.min.js" defer></script>
+<script src="site/vendor/ScrollTrigger.min.js" defer></script>
+<script src="site/story.js" defer></script>
+<script src="site/main.js" defer></script>
+</body>
+</html>
