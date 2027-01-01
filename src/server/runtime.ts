@@ -1,8 +1,9 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import type { Env } from '../worker/index'
-import type { LocalDb } from './d1'
+import type { Env } from '../api/index'
+import type { LocalDb } from './db'
 
 const DAILY_BACKUP = /^authtracker-\d{4}-\d{2}-\d{2}\.db$/
 const INSTALL_ID = /^[a-f0-9]{12}$/
@@ -20,7 +21,7 @@ export function resolveOrigin(rpId: string, port: number, useTls: boolean, expli
 type NodeBindings = { incoming?: { socket?: { remoteAddress?: string } } }
 
 // Tell the app who is calling. Any x-authtracker-client sent by the caller is deleted first, so the
-// header can only come from the real socket. (Pair it with TRUST_CLIENT_HEADER in the app's env.)
+// header can only come from the real socket.
 export function withClientAddress(req: Request, address?: string): Request {
   const headers = new Headers(req.headers)
   headers.delete('x-authtracker-client')
@@ -59,6 +60,35 @@ export function ensureSetupSecret(dataDir: string, envSecret = ''): string {
     fs.writeFileSync(secretFile, crypto.randomBytes(18).toString('base64url'), { mode: 0o600 })
   }
   return fs.readFileSync(secretFile, 'utf8').trim()
+}
+
+// Where AuthTracker stores its database, setup secret, TLS certs, and local daily backups:
+// 1. Explicit DATA_DIR env var always wins.
+// 2. Existing <repoRoot>/data/authtracker.db stays in place (backward compatible).
+// 3. New installs default to a per-user app data folder outside the code directory,
+//    so updating by extracting a fresh ZIP never hides or loses your vault.
+export function resolveDataDir(
+  root: string,
+  envDataDir = '',
+  opts: { platform?: NodeJS.Platform; homeDir?: string; localAppData?: string; xdgDataHome?: string } = {},
+): string {
+  const trimmed = envDataDir.trim()
+  if (trimmed) return path.resolve(trimmed)
+  const legacyDir = path.join(root, 'data')
+  if (fs.existsSync(path.join(legacyDir, 'authtracker.db'))) return legacyDir
+  const platform = opts.platform ?? process.platform
+  const home = opts.homeDir ?? os.homedir()
+  if (platform === 'win32') {
+    const raw = 'localAppData' in opts ? opts.localAppData : process.env.LOCALAPPDATA
+    const base = raw?.trim() || path.join(home, 'AppData', 'Local')
+    return path.join(base, 'AuthTracker')
+  }
+  if (platform === 'darwin') {
+    return path.join(home, 'Library', 'Application Support', 'AuthTracker')
+  }
+  const raw = 'xdgDataHome' in opts ? opts.xdgDataHome : process.env.XDG_DATA_HOME
+  const base = raw?.trim() || path.join(home, '.local', 'share')
+  return path.join(base, 'authtracker')
 }
 
 export function resolveBackupDir(dataDir: string, envBackupDir = ''): string {

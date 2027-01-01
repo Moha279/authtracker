@@ -1,10 +1,10 @@
 # AuthTracker
 
-**A private, single-user vault for developer API keys, and a record of how you sign in to every account.** Works on desktop and phone. Self-hosted on your own computer or on your own Cloudflare account.
+**A private, single-user local vault for developer API keys, and a record of how you sign in to every account.** Download the ZIP, clone, or fork it and run it on your own computer — no cloud account required.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![Hono](https://img.shields.io/badge/Hono-4-e36002?style=flat-square&logo=hono&logoColor=white)
-![Cloudflare Workers & D1](https://img.shields.io/badge/Cloudflare-Workers_%26_D1-f38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Node.js & SQLite](https://img.shields.io/badge/Node.js_22%2B-SQLite-339933?style=flat-square&logo=node.js&logoColor=white)
 ![WebCrypto](https://img.shields.io/badge/WebCrypto-AES--256--GCM-0b1334?style=flat-square)
 ![Passkeys](https://img.shields.io/badge/Auth-WebAuthn_Passkeys-2557d6?style=flat-square)
 ![MCP](https://img.shields.io/badge/MCP-Zero--Secret_Tools-1b42b0?style=flat-square)
@@ -32,10 +32,11 @@ It answers two questions:
 - [Features](#features)
 - [What is encrypted and what is not](#what-is-encrypted-and-what-is-not)
 - [Quick start](#quick-start)
-- [Put it online with Cloudflare](#put-it-online-with-cloudflare)
-- [Use it on your phone](#use-it-on-your-phone)
+- [Updating](#updating)
+- [Use it on your phone (optional local HTTPS)](#use-it-on-your-phone-optional-local-https)
 - [Connect AI tools (MCP)](#connect-ai-tools-mcp)
 - [Backups and recovery](#backups-and-recovery)
+- [Moving from an earlier Cloudflare deployment](#moving-from-an-earlier-cloudflare-deployment)
 - [Development](#development)
 
 ## Screenshots
@@ -65,7 +66,7 @@ It answers two questions:
 
 ## Architecture
 
-Keys and provider metadata are encrypted inside your browser (or locally inside the MCP server when writing `.env` files). The server stores ciphertext and never receives your vault password.
+Keys and provider metadata are encrypted inside your browser (or locally inside the MCP server when writing `.env` files). The local server stores ciphertext in SQLite and never receives your vault password.
 
 ```mermaid
 flowchart LR
@@ -77,9 +78,9 @@ flowchart LR
     Crypto --> IDB
   end
 
-  subgraph Server["Self-Hosted Server (Node or Cloudflare Worker)"]
+  subgraph Server["Local Server (Node.js + SQLite)"]
     API["Hono API\nPasskeys (WebAuthn)\n+ Hashed Sessions"]
-    DB["SQLite / Cloudflare D1\n(ciphertext + plaintext logins\n& provider names)"]
+    DB["SQLite (node:sqlite)\n(ciphertext + plaintext logins\n& provider names)"]
     API --> DB
   end
 
@@ -92,7 +93,7 @@ flowchart LR
   end
 
   Crypto -->|"v1.iv.ciphertext"| API
-  MCP <-->|"atk_ token (HTTPS/local)\ndecrypts locally"| API
+  MCP <-->|"atk_ token (localhost / local HTTPS)\ndecrypts locally"| API
 ```
 
 ## Features
@@ -102,7 +103,7 @@ flowchart LR
 - One provider holds many credentials: secret, publishable, webhook, client ID, token, connection string, private key and more.
 - Each credential has an environment (live, test, prod, staging, dev), a `.env` name, notes, "used in" and an expiry date.
 - Templates for Stripe, OpenAI, Anthropic, AWS, GitHub, Google OAuth, Supabase, Cloudflare and Clerk, plus custom providers.
-- Copy one key, or a whole environment as `.env` lines. A copied key is cleared from the clipboard after 60 seconds, where the browser allows it.
+- Copy one key, or a whole environment as `.env` lines. AuthTracker tries to clear copied secrets from the clipboard after 60 seconds where the browser allows it.
 - A "Needs attention" list for expired or expiring keys and for old keys waiting to be removed.
 
 **Logins**
@@ -115,15 +116,15 @@ flowchart LR
 
 - Passkey sign-in (fingerprint, face or PIN). There is no login password.
 - The app locks after 5 minutes away, or with **Lock now** in the gear menu.
-- Installable on a phone home screen. Devices that open the same address share the same data.
+- Installable as a PWA. Devices that open the same HTTPS address share the same local database.
 - An edit made from an out-of-date screen is rejected instead of silently overwriting the newer one.
 
 ## What is encrypted and what is not
 
 Credentials are encrypted **in your browser** before they are sent (AES-256-GCM, with a key made from your **vault password** by PBKDF2-SHA-256, 600,000 rounds).
 
-| Data | Stored on the server as |
-|------|-------------------------|
+| Data | Stored in SQLite as |
+|------|---------------------|
 | Key values, labels, environments, `.env` names, "used in", notes, expiry dates | Encrypted |
 | Provider details: linked login, organisation, dashboard link, notes | Encrypted |
 | Provider names (for example "Stripe") | **Plain text** |
@@ -135,77 +136,86 @@ Anyone who can read the database or a backup file can see your provider names an
 Other protections:
 
 - One owner only. The first passkey needs a setup secret. More devices need a 12-character code that lasts 10 minutes.
-- Sessions are random tokens, stored hashed. Failed sign-in attempts are rate-limited (in memory per isolate on Cloudflare Workers; add a free Cloudflare WAF rate-limiting rule for public deployments).
+- Sessions are random tokens, stored hashed. Failed sign-in attempts are rate-limited in memory per client socket address (`x-authtracker-client`, stripped and rewritten by `src/server/runtime.ts`).
 - Pages are served with a strict Content-Security-Policy.
 
 > **If you forget the vault password, your keys cannot be recovered. Nobody can reset it.** Write it down somewhere safe.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22.13 or newer. No account and no cloud are required.
+You need [Node.js](https://nodejs.org) **22.13 or newer**. No account and no cloud hosting are required.
 
-```bash
-npm install
-npm start
-```
+1. **Get the code** — choose whichever you prefer:
+   - **Download ZIP:** click **Code → Download ZIP** on GitHub and extract it.
+   - **Clone or fork:** `git clone https://github.com/<you-or-upstream>/authtracker.git`
+2. **Start AuthTracker:**
+   - **Windows:** double-click `start.cmd`.
+   - **macOS / Linux:** run `./start.sh` in the AuthTracker folder.
+   - **Or manually:** `npm install` then `npm start`.
 
-On Windows you can double-click `start.cmd` instead of running `npm start`.
+   `start.cmd` and `start.sh` verify your Node.js version, automatically install packages (with `--include=dev`) on first run or after dependency updates, and start the server.
 
-1. Open <http://localhost:8787>.
-2. Enter the **setup secret** that the app prints (also saved in `data/setup-secret.txt`).
-3. Create your passkey, then choose a vault password.
+3. Open <http://localhost:8787>.
+4. Enter the **setup secret** printed in the terminal (also saved in `setup-secret.txt` inside your data folder).
+5. Create your passkey, then choose a vault password.
 
-The database, setup secret and backups live in the `data` folder. In this mode the server listens on your computer only and refuses requests for any other host name.
+By default, the server listens on `127.0.0.1` only and refuses requests for any other host name.
 
-## Put it online with Cloudflare
+### Where your data lives
 
-This gives you an HTTPS address that works from your phone. Do the steps in order.
+| Situation | Data folder |
+|-----------|-------------|
+| `DATA_DIR` env var is set | That path |
+| Older install with `./data/authtracker.db` inside the repo folder | `./data` (kept automatically) |
+| New install on Windows | `%LOCALAPPDATA%\AuthTracker` |
+| New install on macOS | `~/Library/Application Support/AuthTracker` |
+| New install on Linux | `$XDG_DATA_HOME/authtracker` (defaults to `~/.local/share/authtracker`) |
 
-> **Choose the final web address before you create your first passkey.** A passkey only works on the address it was made for.
+The startup banner prints the exact data folder, backup folder, and `New empty vault created at: ...` when initializing a fresh database.
 
-If you already use the app locally, first start it and unlock once. Then click the gear and **Download encrypted backup**.
+## Updating
 
-1. Log in and create a database:
+- **If you cloned or forked:** run `git pull`, then launch with `start.cmd`, `./start.sh`, or `npm start`. Dependencies are reinstalled automatically when `package-lock.json` changes.
+- **If you downloaded a ZIP:** extract the new ZIP and start it. Because new installs store data in your per-user app data folder (outside the repo), your vault stays intact.
+  - **Older ZIP installs storing `./data` inside the old folder:** copy that `data` folder into your new AuthTracker folder before starting — or move it into your per-user data folder above — and only delete the old folder after verifying your keys unlock.
+
+## Use it on your phone (optional local HTTPS)
+
+AuthTracker runs completely locally, so phone access works over your home Wi-Fi or a private VPN (such as Tailscale) with HTTPS.
+
+> **Choose the final hostname before you create your first passkey.** A passkey is bound to the exact hostname it was created on, and `RP_ID` must be a hostname (for example `my-pc.lan` or `my-pc.tailnet.ts.net`), **not** an IP address.
+
+1. Generate a TLS certificate for your chosen hostname (for example with [mkcert](https://github.com/FiloSottile/mkcert) or your VPN's certificate tool).
+2. Install/trust that certificate authority (CA) on your phone.
+3. Put `key.pem` and `cert.pem` inside `<data-folder>/tls/`.
+4. Start AuthTracker bound to your network interface and hostname:
+
+   **macOS / Linux:**
 
    ```bash
-   npx wrangler login
-   npx wrangler d1 create authtracker
+   HOST=0.0.0.0 RP_ID=my-pc.lan ./start.sh
    ```
 
-2. Copy `wrangler.example.toml` to `wrangler.toml` (gitignored), replace `database_id` with the value that was printed, and set your address:
+   **Windows (PowerShell):**
 
-   ```toml
-   RP_ID = "authtracker.<your-subdomain>.workers.dev"
-   RP_ORIGIN = "https://authtracker.<your-subdomain>.workers.dev"
+   ```powershell
+   $env:HOST="0.0.0.0"
+   $env:RP_ID="my-pc.lan"
+   npm start
    ```
 
-3. Create the tables, deploy, then set a setup secret of 20 or more random characters:
+   *(Optional: set `RP_ORIGIN=https://my-pc.lan` if accessing through a reverse proxy on a different public port than `PORT`.)*
 
-   ```bash
-   npx wrangler d1 migrations apply DB --remote
-   npm run deploy
-   npx wrangler secret put SETUP_SECRET
-   ```
+5. Open `https://my-pc.lan:8787` on your phone and add it to the home screen.
 
-   Deploying before the secret exists is safe: every registration is refused until it is set.
+**Already set up on `localhost` and switching to a LAN/VPN hostname?**
 
-4. Open your address, enter the setup secret and create your first passkey.
-5. Choose a vault password. To bring local data across, choose **Restore from backup** instead and type that backup's vault password.
+1. While still running on `localhost`, open the gear menu and click **Add a device** to generate a 10-minute device code.
+2. Restart AuthTracker with the new `HOST` and `RP_ID` within 10 minutes. (Note: `localhost:8787` stops answering once `RP_ID` changes.)
+3. Open the new `https://` address, tap **Add this device**, type the code, and create a passkey for the new hostname. Your existing vault password unlocks all your saved keys.
+4. If you already restarted without a device code, run `npm run reset-owner` to register a fresh passkey (your vault stays untouched).
 
-**Updating later:** first back up your database (`npm run backup:d1` or in-app **Download encrypted backup**), then run `npx wrangler d1 migrations apply DB --remote`, then `npm run deploy`.
-
-## Use it on your phone
-
-1. Open your `https://` address in the phone's browser.
-2. Add it to the home screen:
-   - **Android (Chrome):** menu, then **Install app** or **Add to Home screen**.
-   - **iPhone (Safari):** Share button, then **Add to Home Screen**.
-3. On a signed-in device, click the gear, then **Add a device**. A code like `XXXX-XXXX-XXXX` appears.
-4. On the phone, tap **Add this device**, type the code, create a passkey and enter your vault password.
-
-The same steps add any other device.
-
-**Without Cloudflare:** phones need HTTPS and a real host name, so `http://192.168...` will not work. Put a certificate for your own host name in `data/tls/key.pem` and `data/tls/cert.pem`, then start with the environment variables `HOST=0.0.0.0` and `RP_ID=<your-host-name>`. Behind a reverse proxy, all visitors share one rate-limit counter.
+Behind a reverse proxy, all visitors share one socket rate-limit counter.
 
 ## Connect AI tools (MCP)
 
@@ -224,7 +234,8 @@ The AI **can** see names, labels, notes, logins and email addresses, and the ful
 ### Set it up
 
 1. In the app: gear, then **Connect AI tool**, then **Create code**. The code starts with `atk_`, defaults to 90-day expiry (configurable when creating it), and is shown once.
-2. In the project folder, run `npm run mcp:setup`. Enter your app address (for local use `http://localhost:8787`, not `127.0.0.1`), the code and your vault password.
+2. In the AuthTracker folder, run `npm run mcp:setup`. Press Enter for the default address (`http://localhost:8787`), or enter your local `https://` address if using local TLS, then paste the access code and vault password.
+   - If using a private CA (such as mkcert), set `NODE_EXTRA_CA_CERTS` to your CA root certificate file before running `npm run mcp:setup`; setup will automatically include it in the printed `claude mcp add` command.
 3. Answer whether to block AI tools from reading `.env` files (see below).
 4. Run the `claude mcp add authtracker ...` line that setup prints.
 
@@ -262,53 +273,48 @@ Then, in the app, open **Connect AI tool** and click **Revoke** next to the code
 ## Backups and recovery
 
 - **From the app:** gear, then **Download encrypted backup** or **Restore backup**. Keys stay encrypted in the file, but provider names and logins are readable, so store it privately. A backup restores only into the same vault, or into a new app with no vault yet.
-- **Local mode:** a database copy is always saved daily in `data/backups` (the newest 14 are kept). Set `BACKUP_DIR` to also mirror daily backups (with an install-scoped filename so shared folders never collide) and save manual backups on another drive or in a private synced folder. `npm run backup` makes one now.
-- **Cloudflare D1 mode:** AuthTracker does not run the daily local backup job in Workers. Alongside Cloudflare D1 Time Travel, take an off-Cloudflare copy with `npm run backup:d1` or in-app **Download encrypted backup** before migrations and periodically.
+- **Automatic daily copies:** a SQLite database copy is always saved daily in `<data-folder>/backups` (the newest 14 are kept).
+- **Extra off-disk mirror:** set `BACKUP_DIR` to also mirror daily backups (with an install-scoped filename so shared folders never collide) and save manual backups on another drive or in a private synced folder. `npm run backup` makes one now.
+- **Lost your passkey:** run `npm run reset-owner`, start the app, and set up again with the setup secret printed on startup (also in `setup-secret.txt`). Your saved data stays intact, and active `atk_` AI access tokens are revoked.
 
-**Lost your passkey, running locally:** run `npm run reset-owner`, start the app and set up again with the setup secret.
+## Moving from an earlier Cloudflare deployment
 
-**Lost every device, running on Cloudflare:**
+Cloudflare Workers / D1 deployment has been removed (the last Cloudflare-capable commit is `deb22ff`; see [`docs/adr/0001-local-only-node-sqlite.md`](docs/adr/0001-local-only-node-sqlite.md)). To move an existing cloud vault to local-only AuthTracker:
 
-```bash
-npx wrangler d1 execute DB --remote --file scripts/reset-owner.sql
-npx wrangler secret put SETUP_SECRET
-```
-
-Then open the same address and do the first setup again. Your data stays; enter your vault password to unlock the keys. Running `reset-owner` also revokes active `atk_` AI access tokens.
+1. Open your deployed cloud app, click the gear menu, and choose **Download encrypted backup** (JSON). Note that SQL dumps from the removed `backup:d1` script cannot be imported locally.
+2. Start local AuthTracker against a fresh empty data directory (use `DATA_DIR` if you already have a separate local vault, to avoid `409 different-vault`).
+3. Choose **Restore from backup**, select the downloaded JSON file, and enter your vault password.
+4. Unlock and confirm your provider, key, and login counts match.
+5. Create a new passkey and a new `atk_` access code, then re-run `npm run mcp:setup` so your MCP config points to your local URL.
+6. Only after confirming everything locally, delete your old Cloudflare Worker and D1 database.
 
 ## Development
 
-Built with TypeScript, [Hono](https://hono.dev), Cloudflare Workers and D1 (SQLite), a framework-free web app built with Vite, [SimpleWebAuthn](https://simplewebauthn.dev) and the Model Context Protocol SDK. The same server code also runs on Node.
+Built with TypeScript, [Hono](https://hono.dev), Node.js (`node:sqlite`), a framework-free web app built with Vite, [SimpleWebAuthn](https://simplewebauthn.dev), and the Model Context Protocol SDK.
 
 ```text
 src/web      browser app (PWA), where encryption happens
-src/worker   API and authentication
-src/server   local Node server
-src/shared   code used by both sides
+src/api      Hono REST API, sessions, passkeys, and validation
+src/server   local Node server, SQLite wrapper, backups, and owner reset
+src/shared   code used by browser, server, and MCP
 mcp/src      MCP server for AI tools
-migrations   database schema
-docs         interactive showcase (index.html), media, design specs and research
-test         tests
+migrations   ordered SQLite schema migrations
+docs         interactive showcase (index.html), ADRs, media, design specs, and research
+test         Vitest test suites (pure Node)
 ```
 
 | Command | What it does |
 |---------|--------------|
-| `npm test` | Run the tests |
-| `npm run typecheck` | Check types |
-| `npm run build` | Build the web app |
-| `npm start` | Build and run locally on Node |
-| `npm run dev` | Run with wrangler (Cloudflare emulation) |
-| `npm run deploy` | Build and deploy to Cloudflare |
-| `npm run backup` | Save a manual backup of the local SQLite database |
-| `npm run backup:d1` | Export a remote Cloudflare D1 SQL backup locally |
+| `npm start` | Build and run locally (`http://localhost:8787`) |
+| `npm test` | Run all tests (pure Node + in-memory SQLite) |
+| `npm run typecheck` | Check TypeScript types |
+| `npm run build` | Build the web app into `dist/` |
+| `npm run backup` | Save a manual backup of your local SQLite database |
+| `npm run reset-owner` | Clear passkeys/sessions and revoke AI tokens locally |
+| `npm run mcp:setup` | Connect Claude Code's MCP server to AuthTracker |
+| `npm run mcp:forget` | Remove saved MCP config from OS keyring |
 
-To use `npm run dev`:
-
-1. Copy `.dev.vars.example` to `.dev.vars` (overrides the production address with `localhost`) and `wrangler.example.toml` to `wrangler.toml` (both gitignored).
-2. Run `npx wrangler d1 migrations apply DB --local`.
-3. Run `npm run build`, then `npm run dev`.
-
-Design documents are in [`docs/superpowers/specs`](docs/superpowers/specs), and the research behind the credential types is in [`docs/research`](docs/research).
+Design documents are in [`docs/superpowers/specs`](docs/superpowers/specs), architecture decisions are in [`docs/adr`](docs/adr), and the research behind credential types is in [`docs/research`](docs/research).
 
 ## Security
 

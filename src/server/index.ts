@@ -1,18 +1,18 @@
-// Run AuthTracker on your own computer: no Cloudflare, no cloud account, no other provider.
-// Start it with `npm start`. Everything (database, setup secret, backups) lives in ./data.
+// Run AuthTracker locally on your own computer with Node.js and SQLite.
+// Start it with `npm start` (or start.cmd / ./start.sh).
 import { serve } from '@hono/node-server'
 import fs from 'node:fs'
 import https from 'node:https'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import app, { type Env } from '../worker/index'
-import { openDatabase } from './d1'
-import { createGuardedFetch, ensureSetupSecret, resolveBackupDir, resolveOrigin, runDailyBackup } from './runtime'
+import app, { type Env } from '../api/index'
+import { openDatabase } from './db'
+import { createGuardedFetch, ensureSetupSecret, resolveBackupDir, resolveDataDir, resolveOrigin, runDailyBackup } from './runtime'
 import { staticFetcher } from './static'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const distDir = path.join(root, 'dist')
-const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(root, 'data'))
+const dataDir = resolveDataDir(root, process.env.DATA_DIR)
 const port = Number(process.env.PORT ?? 8787)
 const host = process.env.HOST ?? '127.0.0.1' // localhost only; set HOST=0.0.0.0 to allow other devices
 const tlsDir = path.join(dataDir, 'tls')
@@ -26,18 +26,19 @@ if (!fs.existsSync(path.join(distDir, 'index.html'))) {
 }
 
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
-const db = openDatabase(path.join(dataDir, 'authtracker.db'))
+const dbFile = path.join(dataDir, 'authtracker.db')
+const isNewDb = !fs.existsSync(dbFile)
+const db = openDatabase(dbFile)
 db.migrate(path.join(root, 'migrations'))
 
 const SETUP_SECRET = ensureSetupSecret(dataDir, process.env.SETUP_SECRET ?? '')
 
 const env: Env = {
-  DB: db as unknown as D1Database,
-  ASSETS: staticFetcher(distDir) as unknown as Fetcher,
+  DB: db,
+  ASSETS: staticFetcher(distDir),
   SETUP_SECRET,
   RP_ID,
   RP_ORIGIN,
-  TRUST_CLIENT_HEADER: '1', // no Cloudflare here: trust the socket address set by runtime.ts
 }
 
 const allowedHost = new URL(RP_ORIGIN).host
@@ -62,6 +63,7 @@ const options = useTls
 
 const server = serve(options as Parameters<typeof serve>[0], () => {
   console.log(`\nAuthTracker is running at ${RP_ORIGIN}`)
+  if (isNewDb) console.log(`New empty vault created at: ${dbFile}`)
   console.log(`Data folder: ${dataDir}`)
   if (path.resolve(backupDir) !== path.resolve(localBackupDir)) {
     console.log(`Local backups: ${localBackupDir}`)

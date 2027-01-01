@@ -23,6 +23,26 @@ export class AuthError extends Error {
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const TLS_ERROR_CODES = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+])
+
+// Detects untrusted/invalid TLS certificate failures (such as a local mkcert CA not yet trusted by Node).
+export function isTlsError(err: unknown): boolean {
+  let cur: unknown = err
+  for (let i = 0; i < 4 && cur && typeof cur === 'object'; i++) {
+    const code = (cur as { code?: unknown }).code
+    if (typeof code === 'string' && TLS_ERROR_CODES.has(code)) return true
+    cur = (cur as { cause?: unknown }).cause
+  }
+  return false
+}
 
 // The access code may only travel over https, or plain http to this computer.
 export function checkAppUrl(url: string): URL {
@@ -40,7 +60,10 @@ export async function fetchSnapshot(cfg: { url: string; token: string }, fetchFn
     try {
       // redirect: 'error' so the access code is never sent on to another host.
       res = await fetchFn(new URL(path, base).href, { headers: { authorization: `Bearer ${cfg.token}` }, redirect: 'error' })
-    } catch {
+    } catch (err) {
+      if (isTlsError(err)) {
+        throw new Error(`TLS certificate for ${base.origin} was not trusted. If you use a local CA (such as mkcert), set NODE_EXTRA_CA_CERTS to your CA root certificate file.`)
+      }
       throw new Error(`Could not reach AuthTracker at ${base.origin}. Is it running?`)
     }
     if (res.status === 401) {

@@ -9,6 +9,6 @@
 
 ## Safety Rules
 
-- Never commit `.dev.vars`, `wrangler.toml`, `data/`, or real API keys.
+- Never commit `.env`, `data/`, `*.db`, `*.pem`, `*.key`, or real API keys.
 - Use synthetic demo data in tests and docs.
 - Report security issues through [`SECURITY.md`](SECURITY.md), not public issues.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>AuthTracker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A private, single-user vault for your API keys, and a record of how you sign in to every account. You host it yourself, and it works on desktop and phone.">
+  <meta name="description" content="A private, single-user local vault for your API keys, and a record of how you sign in to every account. Download, clone, or fork it and run it on your own computer.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="AuthTracker: a private vault for your API keys">
   <meta property="og:description" content="Keys are encrypted in your browser before they are stored. It also remembers how you sign in to every account.">
@@ -40,7 +40,7 @@
   <div class="wrap hero-top">
     <h1><span class="ln">Where did I put</span> <span class="ln">that key?</span></h1>
     <div class="hero-say">
-      <p>AuthTracker is a private vault for your API keys, and a record of how you sign in to every account. One person, your own server, on desktop and phone.</p>
+      <p>AuthTracker is a private, local-only vault for your API keys, and a record of how you sign in to every account. Download, clone, or fork it and run it on your own computer — no cloud account required.</p>
       <div class="actions">
         <a class="btn" data-get href="#run">See how to run it</a>
         <a class="link" href="#lock">Try the lock</a>
@@ -336,7 +336,7 @@
       <ul class="facts">
         <li><b>No login password.</b> You sign in with a passkey: fingerprint, face or PIN.</li>
         <li><b>It locks itself</b> after 5 minutes away, or when you press Lock now.</li>
-        <li><b>Phones need HTTPS.</b> The Cloudflare setup below gives you that.</li>
+        <li><b>Phones need HTTPS.</b> The optional local network setup below explains how to use your own certificate.</li>
       </ul>
     </div>
   </div>
@@ -346,43 +346,41 @@
   <div class="wrap">
     <div class="head">
       <h2>Run it yourself</h2>
-      <p>Your keys live where you put them. Start on your computer, and move online when you want it on your phone.</p>
+      <p>Your keys stay on your own computer. Download the ZIP, clone, or fork the repo — no cloud account needed.</p>
     </div>
     <div class="tabs js-only" role="tablist" aria-label="Where to run AuthTracker">
       <button type="button" role="tab" id="tab-pc" aria-controls="pane-pc" aria-selected="true">On your computer</button>
-      <button type="button" role="tab" id="tab-cf" aria-controls="pane-cf" aria-selected="false" tabindex="-1">On Cloudflare</button>
+      <button type="button" role="tab" id="tab-lan" aria-controls="pane-lan" aria-selected="false" tabindex="-1">Phone on your network</button>
     </div>
     <div class="pane" id="pane-pc" role="tabpanel" aria-labelledby="tab-pc">
       <div class="pane-say">
         <h3>On your computer</h3>
         <p>You need Node.js 22.13 or newer. No account and no cloud.</p>
         <ol>
-          <li>In the AuthTracker folder, run the two commands. On Windows you can double-click <code>start.cmd</code> instead of the second one.</li>
-          <li>Open <code>http://localhost:8787</code> and enter the setup secret that the app prints.</li>
-          <li>Create your passkey, then choose a vault password.</li>
+          <li>Download the ZIP, clone, or fork the repo.</li>
+          <li>On Windows double-click <code>start.cmd</code>; on macOS/Linux run <code>./start.sh</code> (or run the commands beside this). Launchers check Node and install packages automatically.</li>
+          <li>Open <code>http://localhost:8787</code>, enter the setup secret printed in the terminal, create your passkey, and choose a vault password.</li>
         </ol>
-        <p>It listens on your computer only, and saves a copy of the database every day. The newest 14 are kept.</p>
+        <p>New installs store your database and daily backups in your OS app data folder (outside the repo), so extracting a newer ZIP never hides your vault. The newest 14 daily backups are kept.</p>
       </div>
       <div class="cmd"><pre tabindex="0" aria-label="Commands for your computer">npm install
 npm start</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
     </div>
-    <div class="pane" id="pane-cf" role="tabpanel" aria-labelledby="tab-cf">
+    <div class="pane" id="pane-lan" role="tabpanel" aria-labelledby="tab-lan">
       <div class="pane-say">
-        <h3>On your Cloudflare account</h3>
-        <p>This gives you an HTTPS address that also works on your phone.</p>
+        <h3>Phone on your local network or VPN</h3>
+        <p>Optional: reach your local instance from your phone over HTTPS without any cloud hosting.</p>
         <ol>
-          <li>Log in and create the database.</li>
-          <li>Copy <code>wrangler.example.toml</code> to <code>wrangler.toml</code>, then set the printed <code>database_id</code> and your own address. Choose the final address now: a passkey only works on the address it was made for.</li>
-          <li>Create the tables, deploy, and set a setup secret of 20 or more random characters.</li>
-          <li>Open your address, create your passkey and choose a vault password.</li>
+          <li>Pick a real hostname (for example <code>my-pc.lan</code> or a Tailscale hostname) — not an IP address — and trust its CA on your phone.</li>
+          <li>Place <code>key.pem</code> and <code>cert.pem</code> inside <code>tls/</code> in your AuthTracker data folder.</li>
+          <li>Choose the final hostname before your first passkey. If you already set up on <code>localhost</code>, create a 10-minute device code first, restart with the new <code>RP_ID</code>, and choose <b>Add this device</b>.</li>
         </ol>
       </div>
       <div class="cmds">
-      <div class="cmd"><p>First</p><pre>npx wrangler login
-npx wrangler d1 create authtracker</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
-      <div class="cmd"><p>After you edit <code>wrangler.toml</code></p><pre>npx wrangler d1 migrations apply DB --remote
-npm run deploy
-npx wrangler secret put SETUP_SECRET</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
+      <div class="cmd"><p>macOS / Linux</p><pre>HOST=0.0.0.0 RP_ID=my-pc.lan ./start.sh</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
+      <div class="cmd"><p>Windows (PowerShell)</p><pre>$env:HOST="0.0.0.0"
+$env:RP_ID="my-pc.lan"
+npm start</pre><button type="button" class="btn small js-only" data-copy>Copy</button></div>
     </div>
     </div>
   </div>

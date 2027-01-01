@@ -2,11 +2,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openDatabase } from '../src/server/d1'
-import { resolveBackupDir } from '../src/server/runtime'
+import { openDatabase } from '../src/server/db'
+import { resolveBackupDir, resolveDataDir } from '../src/server/runtime'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(root, 'data'))
+const dataDir = resolveDataDir(root, process.env.DATA_DIR)
 const backupDir = resolveBackupDir(dataDir, process.env.BACKUP_DIR)
 const dbFile = path.join(dataDir, 'authtracker.db')
 

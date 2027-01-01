@@ -1,5 +1,5 @@
-// Serves the built website (the ./dist folder) the way Cloudflare's ASSETS binding does:
-// real files are returned as they are, and unknown paths get index.html (single-page app).
+// Serves the built web app (./dist): real files are returned as they are,
+// and unknown paths fall back to index.html (single-page app).
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -21,7 +21,7 @@ const STATIC_EXTS = new Set([
   '.json', '.webmanifest', '.map', '.txt', '.woff', '.woff2',
 ])
 
-// Reads the same security headers the Cloudflare version uses (dist/_headers).
+// Reads the security headers shipped in dist/_headers.
 function loadHeaders(dir: string): Record<string, string> {
   const out: Record<string, string> = {}
   try {

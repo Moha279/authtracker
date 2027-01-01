@@ -6,14 +6,11 @@ dist/
 # Local secrets & runtime data
 .dev.vars
 .dev.vars.*
-!.dev.vars.example
 .env
 .env.*
 !.env.example
 data/
 wrangler.toml
-!wrangler.example.toml
-!wrangler.test.toml
 *.db
 *.db-wal
 *.db-shm
