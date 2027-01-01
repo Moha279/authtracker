@@ -1,17 +1,47 @@
-// Copy secrets to the clipboard and clear it again after 60 seconds.
+// Copy secrets to the clipboard and try to clear it again after 60 seconds.
 const CLIPBOARD_CLEAR_MS = 60_000
 
 let clearTimer: ReturnType<typeof setTimeout> | undefined
 let secretOnClipboard = false
+let pendingClear = false
+let clearGen = 0
+
+function attemptClear(): void {
+  if (!secretOnClipboard) return
+  if (!navigator.clipboard?.writeText) {
+    secretOnClipboard = false
+    pendingClear = false
+    return
+  }
+  const gen = clearGen
+  navigator.clipboard.writeText('').then(
+    () => {
+      if (gen === clearGen) {
+        secretOnClipboard = false
+        pendingClear = false
+      }
+    },
+    () => {
+      // Browsers often reject clipboard writes while the tab is unfocused.
+      // Keep the flag set so a focus event, Lock now, or Sign out retries the wipe.
+      if (gen === clearGen) pendingClear = true
+    },
+  )
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const retryIfPending = () => {
+    if (pendingClear && secretOnClipboard && document.visibilityState === 'visible') attemptClear()
+  }
+  window.addEventListener('focus', retryIfPending)
+  document.addEventListener('visibilitychange', retryIfPending)
+}
 
 // Called on sign-out and lock: wipe a secret we copied, if it is still there.
 export function clearCopiedSecret(): void {
   clearTimeout(clearTimer)
   clearTimer = undefined
-  if (secretOnClipboard) {
-    secretOnClipboard = false
-    navigator.clipboard?.writeText('').catch(() => {})
-  }
+  attemptClear()
 }
 
 // `read` decrypts the text. The text goes to the clipboard only: never the page or the console.
@@ -29,10 +59,12 @@ export async function copySecret(read: () => Promise<string>): Promise<void> {
   } else {
     await navigator.clipboard.writeText(await text)
   }
+  clearGen++
   secretOnClipboard = true
+  pendingClear = false
   clearTimeout(clearTimer) // a newer copy cancels the older clear
   clearTimer = setTimeout(() => {
-    secretOnClipboard = false
-    navigator.clipboard?.writeText('').catch(() => {})
+    clearTimer = undefined
+    attemptClear()
   }, CLIPBOARD_CLEAR_MS)
 }

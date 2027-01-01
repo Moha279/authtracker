@@ -19,12 +19,12 @@ function fakeFetch(status = 200, bodies: Record<string, unknown> = {}) {
 describe('fetchSnapshot', () => {
   it('reads the three lists with the access code and never follows redirects', async () => {
     const f = fakeFetch(200, { '/api/providers': [{ id: 'p1' }] })
-    const snap = await fetchSnapshot({ url: 'https://tracker.example.workers.dev/', token: TOKEN }, f.fn)
+    const snap = await fetchSnapshot({ url: 'https://my-pc.local:8787/', token: TOKEN }, f.fn)
     expect(snap.providers).toEqual([{ id: 'p1' }])
     expect(f.calls.map((c) => c.url).sort()).toEqual([
-      'https://tracker.example.workers.dev/api/accounts',
-      'https://tracker.example.workers.dev/api/credentials',
-      'https://tracker.example.workers.dev/api/providers',
+      'https://my-pc.local:8787/api/accounts',
+      'https://my-pc.local:8787/api/credentials',
+      'https://my-pc.local:8787/api/providers',
     ])
     for (const c of f.calls) {
       expect(new Headers(c.init.headers).get('authorization')).toBe(`Bearer ${TOKEN}`)
@@ -35,12 +35,32 @@ describe('fetchSnapshot', () => {
   it('turns a 401 into a readable message without the access code', async () => {
     const err = await fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, fakeFetch(401).fn).catch((e) => e)
     expect(err).toBeInstanceOf(AuthError)
-    expect(err.message).toBe('Access code is wrong or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup')
+    expect(err.message).toBe('Access code is wrong, expired, or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup')
     expect(err.message).not.toContain(TOKEN)
   })
 
   it('refuses plain http to anything but this computer', async () => {
     await expect(fetchSnapshot({ url: 'http://tracker.example.com', token: TOKEN }, fakeFetch().fn)).rejects.toThrow(/https/)
+  })
+
+  it('turns a 401 token-expired and 429 into clear messages without the access code', async () => {
+    const expiredFn = (async () => new Response(JSON.stringify({ error: 'token-expired' }), { status: 401 })) as typeof fetch
+    const expiredErr = await fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, expiredFn).catch((e) => e)
+    expect(expiredErr).toBeInstanceOf(AuthError)
+    expect(expiredErr.message).toContain('has expired')
+    expect(expiredErr.message).not.toContain(TOKEN)
+
+    const limitedFn = (async () => new Response(JSON.stringify({ error: 'too-many-requests' }), { status: 429, headers: { 'retry-after': '42' } })) as typeof fetch
+    await expect(fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, limitedFn)).rejects.toThrow(/429.*42s/)
+  })
+
+  it('reports untrusted TLS certificate errors with NODE_EXTRA_CA_CERTS guidance', async () => {
+    const tlsFail = (async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' } })
+    }) as typeof fetch
+    const err = await fetchSnapshot({ url: 'https://my-pc.local:8787', token: TOKEN }, tlsFail).catch((e) => e)
+    expect(err.message).toContain('NODE_EXTRA_CA_CERTS')
+    expect(err.message).not.toContain('Is it running?')
   })
 
   it('reports other server errors by status', async () => {

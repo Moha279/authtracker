@@ -119,7 +119,7 @@ export function renderProviderPage(
         copy.classList.add('done')
         copy.setAttribute('aria-label', `Copied ${keyLabel}`)
         copy.replaceChildren(icon('check'), 'Copied')
-        ctx.toast('Copied. Clears from the clipboard in 60 seconds.', COPY_TOAST_MS)
+        ctx.toast("Copied. We'll try to clear the clipboard in 60 seconds.", COPY_TOAST_MS)
       } catch {
         copy.setAttribute('aria-label', `Couldn't copy ${keyLabel}`)
         copy.replaceChildren("Couldn't copy")

@@ -5,7 +5,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { verifyDeviceKey } from '../../src/web/vault'
-import { checkAppUrl } from './client'
+import { checkAppUrl, isTlsError } from './client'
 import { forgetConfig, saveConfig, type SecretStore } from './config'
 import { deriveVaultKeyBytes, importVaultKey, toBase64 } from './vaultKey'
 
@@ -73,13 +73,15 @@ export interface SetupDeps {
   settingsPath: string
   indexPath: string // absolute path of mcp/src/index.ts
   repoDir: string // absolute path of the project folder (holds node_modules)
+  extraCaCerts?: string
 }
 
 // The line the owner pastes into a terminal. It runs the repo's own pinned tsx with node, so nothing is
 // downloaded and no `cmd /c` is needed on Windows. Forward slashes work on Windows too.
-export function mcpAddCommand(repoDir: string, indexPath: string): string {
+export function mcpAddCommand(repoDir: string, indexPath: string, extraCaCerts?: string): string {
   const fwd = (p: string) => p.replace(/\\/g, '/')
-  return `claude mcp add authtracker -- node "${fwd(repoDir)}/node_modules/tsx/dist/cli.mjs" "${fwd(indexPath)}"`
+  const envFlag = extraCaCerts?.trim() ? `-e "NODE_EXTRA_CA_CERTS=${fwd(extraCaCerts.trim())}" ` : ''
+  return `claude mcp add ${envFlag}authtracker -- node "${fwd(repoDir)}/node_modules/tsx/dist/cli.mjs" "${fwd(indexPath)}"`
 }
 
 export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
@@ -87,7 +89,8 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
 
   let base: URL
   try {
-    base = checkAppUrl((await io.ask('AuthTracker address (for example https://authtracker.example.dev): ')).trim())
+    const rawUrl = (await io.ask('AuthTracker address [http://localhost:8787]: ')).trim() || 'http://localhost:8787'
+    base = checkAppUrl(rawUrl)
   } catch (e) {
     say((e as Error).message)
     return false
@@ -105,7 +108,16 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
     // redirect: 'error' so the code is never sent on to another host.
     const res = await deps.fetch(new URL('/api/vault', base).href, { headers: { authorization: `Bearer ${token}` }, redirect: 'error' })
     if (res.status === 401) {
-      say('That code is wrong or revoked. Create a new one in Settings -> Connect AI tool.')
+      const err = (await res.json().catch(() => null)) as { error?: unknown } | null
+      say(err?.error === 'token-expired'
+        ? 'That code has expired. Create a new one in Settings -> Connect AI tool.'
+        : 'That code is wrong, expired, or revoked. Create a new one in Settings -> Connect AI tool.')
+      return false
+    }
+    if (res.status === 429) {
+      const wait = res.headers.get('retry-after')
+      const hint = wait && /^\d+$/.test(wait) ? ` Wait ${wait}s and try again.` : ' Wait a moment and try again.'
+      say(`AuthTracker is temporarily rate-limiting requests (429).${hint}`)
       return false
     }
     if (!res.ok) {
@@ -113,7 +125,11 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
       return false
     }
     vault = (await res.json().catch(() => null)) as typeof vault
-  } catch {
+  } catch (err) {
+    if (isTlsError(err)) {
+      say(`TLS certificate for ${base.origin} was not trusted. If you use a local CA (such as mkcert), set NODE_EXTRA_CA_CERTS to your CA root certificate file and run npm run mcp:setup again.`)
+      return false
+    }
     say(`Could not reach AuthTracker at ${base.origin}. Is it running?`)
     return false
   }
@@ -154,7 +170,7 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
   }
 
   say('\nLast step: run this once to connect Claude Code.\n')
-  say(mcpAddCommand(deps.repoDir, deps.indexPath))
+  say(mcpAddCommand(deps.repoDir, deps.indexPath, deps.extraCaCerts))
   return true
 }
 
@@ -226,6 +242,7 @@ async function main() {
     settingsPath: path.join(os.homedir(), '.claude', 'settings.json'),
     indexPath: path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'index.ts'),
     repoDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'),
+    extraCaCerts: process.env.NODE_EXTRA_CA_CERTS,
   })
   process.exit(ok ? 0 : 1)
 }

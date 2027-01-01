@@ -4,7 +4,7 @@ import { errorBox, h, onClick } from '../dom'
 import { friendlyError } from '../errors'
 import { clearDeviceKey } from '../vault'
 import { forgetActive, lockNow as lockApp } from '../lock'
-import { clearCopiedSecret } from '../clipboard'
+import { clearCopiedSecret, copySecret } from '../clipboard'
 import { openAiConnect } from './aiConnect'
 import { icon } from './credentialSheet'
 
@@ -15,7 +15,7 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
   const connectAi = h('button', { type: 'button', class: 'menu-item' }, icon('sparkle'), 'Connect AI tool')
   const download = h('button', { type: 'button', class: 'menu-item' }, icon('download'), 'Download encrypted backup')
   const restore = h('button', { type: 'button', class: 'menu-item' }, icon('upload'), 'Restore backup')
-  const restoreHint = h('p', { class: 'menu-hint' }, 'Restoring an older backup can bring back things you deleted since.')
+  const restoreHint = h('p', { class: 'menu-hint' }, 'Keys stay encrypted in backups, but logins and provider names are readable — keep backup files private. Restoring an older backup can bring back things you deleted since.')
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', hidden: '', 'aria-label': 'Backup file' })
   const status = h('p', { class: 'muted', role: 'status' })
   const lockNow = h('button', { type: 'button', class: 'menu-item' }, icon('lock'), 'Lock now')
@@ -64,8 +64,9 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
   copyCode.addEventListener('click', async () => {
     if (!rawCode) return
     try {
-      await navigator.clipboard.writeText(rawCode)
+      await copySecret(async () => rawCode)
       copyCode.textContent = 'Copied'
+      status.textContent = "Device code copied. We'll try to clear it from the clipboard in 1 minute."
     } catch {
       copyCode.textContent = "Couldn't copy"
     }
@@ -83,7 +84,7 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
   connectAi.addEventListener('click', () => {
     closeMenu()
     closeAi?.()
-    closeAi = openAiConnect()
+    closeAi = openAiConnect(toggle)
   })
 
   // Same path as the idle timer, plus forgetting "last active" so a page reload stays locked.
@@ -95,8 +96,8 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
 
   onClick(download, error, async () => {
     status.textContent = ''
-    await downloadBackup()
-    status.textContent = 'Backup downloaded.'
+    const warning = await downloadBackup()
+    status.textContent = warning ? `Backup downloaded. ${warning}` : 'Backup downloaded.'
   })
 
   restore.addEventListener('click', () => fileInput.click())

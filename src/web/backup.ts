@@ -1,4 +1,5 @@
 // Encrypted backup file: the rows exactly as the server stores them. Keys stay ciphertext; nothing is decrypted here.
+import { MAX_RESTORE_BYTES, MAX_RESTORE_ROWS } from '../shared/limits'
 import type { AccountRow, CredentialRow, ProviderRow } from '../shared/types'
 import { ApiError, api } from './api'
 import { UserMessage } from './errors'
@@ -25,7 +26,7 @@ export function buildBackup(data: BackupData, now = new Date()): string {
     credentials: data.credentials,
     accounts: data.accounts,
   }
-  return JSON.stringify(backup, null, 2)
+  return JSON.stringify(backup)
 }
 
 // Check the outline only; the server checks every row strictly before writing.
@@ -73,6 +74,7 @@ export async function sendRestore(body: RestoreBody): Promise<RestoreResult> {
     }
     if (e instanceof ApiError && e.code === 'invalid') throw new UserMessage("This backup has a row that isn't valid. Nothing was restored.")
     if (e instanceof ApiError && e.code === 'too-many-rows') throw new UserMessage('This backup has too many rows (maximum 10,000). Nothing was restored.')
+    if (e instanceof ApiError && e.code === 'too-large') throw new UserMessage('This backup file is too large (maximum 10 MB). Nothing was restored.')
     throw e
   }
 }
@@ -95,9 +97,21 @@ export async function collectBackup(fetchApi: typeof api = api): Promise<string>
   return buildBackup({ vault, providers, credentials, accounts })
 }
 
-// Download everything as one file.
-export async function downloadBackup(): Promise<void> {
+export function backupLimitWarning(bytes: number, totalRows: number): string | null {
+  const warnings: string[] = []
+  if (bytes > MAX_RESTORE_BYTES) warnings.push('It exceeds the 10 MB in-app restore limit.')
+  if (totalRows > MAX_RESTORE_ROWS) warnings.push('It exceeds the 10,000-row in-app restore limit.')
+  return warnings.length > 0 ? warnings.join(' ') : null
+}
+
+// Download everything as one file. Returns a warning string if the backup exceeds restore limits.
+export async function downloadBackup(): Promise<string | null> {
   const text = await collectBackup()
+  const parsed = parseBackup(text)
+  const bytes = new TextEncoder().encode(text).byteLength
+  const totalRows = parsed.providers.length + parsed.credentials.length + parsed.accounts.length
+  const warning = backupLimitWarning(bytes, totalRows)
+
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url
@@ -106,14 +120,18 @@ export async function downloadBackup(): Promise<void> {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 5_000)
+  return warning
 }
 
-const MAX_BACKUP_FILE_BYTES = 100 * 1024 * 1024
+const MAX_RAW_BACKUP_FILE_BYTES = MAX_RESTORE_BYTES * 2
 
-// Read a picked file and check its outline.
+// Read a picked file and check both its outline and compact JSON payload size.
 export async function readBackupFile(file: File): Promise<Backup> {
-  if (file.size > MAX_BACKUP_FILE_BYTES) throw new BackupError('That file is too big to be a backup.')
-  return parseBackup(await file.text())
+  if (file.size > MAX_RAW_BACKUP_FILE_BYTES) throw new BackupError('That file is too big to be a backup (maximum 10 MB).')
+  const parsed = parseBackup(await file.text())
+  const compactBytes = new TextEncoder().encode(JSON.stringify(parsed)).byteLength
+  if (compactBytes > MAX_RESTORE_BYTES) throw new BackupError('That file is too big to be a backup (maximum 10 MB).')
+  return parsed
 }
 
 export function restoreSummary({ created, updated }: RestoreResult): string {

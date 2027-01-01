@@ -23,7 +23,10 @@ export function friendlyError(e: unknown): string {
       case 'credential-exists': return 'This passkey is already registered.'
       case 'different-vault': return 'This backup is from a different vault than the one on this server.'
       case 'stale': return 'This changed on another device — check and try again.'
-      case 'too-large': return 'This value is too big (max 16 KB).'
+      case 'too-large':
+        return e.status === 413
+          ? 'This request is too big to save.'
+          : 'This value is too big (max 16 KB).'
       case 'forbidden-origin': return 'Request blocked because the web address does not match the server settings.'
     }
   }

@@ -2,10 +2,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openDatabase } from '../src/server/d1'
+import { openDatabase } from '../src/server/db'
+import { resolveBackupDir, resolveDataDir } from '../src/server/runtime'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(root, 'data'))
+const dataDir = resolveDataDir(root, process.env.DATA_DIR)
+const backupDir = resolveBackupDir(dataDir, process.env.BACKUP_DIR)
 const dbFile = path.join(dataDir, 'authtracker.db')
 
 if (!fs.existsSync(dbFile)) {
@@ -14,7 +16,7 @@ if (!fs.existsSync(dbFile)) {
 }
 
 const db = openDatabase(dbFile)
-const file = path.join(dataDir, 'backups', `authtracker-manual-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
+const file = path.join(backupDir, `authtracker-manual-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
 db.backupTo(file)
 db.close()
-console.log(`Backup saved: ${file}\nThe API keys inside are encrypted with your vault password.`)
+console.log(`Backup saved: ${file}\nThe API keys inside are encrypted with your vault password; provider names and logins are readable, so store it privately.`)

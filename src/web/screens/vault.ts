@@ -7,7 +7,7 @@ import { passwordField, showAuthCard } from './setup'
 
 export type VaultInfo = { salt: string; checkValue: string }
 
-const WARNING = "If you forget this password and no device is still unlocked, your saved API keys can't be recovered."
+const WARNING = "If you forget this password, it can't be reset or recovered — you won't be able to unlock new devices or restore backups."
 const MIN_LENGTH = 8
 
 // Screen 3: signed in, no vault yet. Pick the vault password (typed twice).

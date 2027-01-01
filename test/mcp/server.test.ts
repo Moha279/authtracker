@@ -52,7 +52,7 @@ describe('MCP server', () => {
     const { client } = await connect(async () => { throw new AuthError() })
     const r = await client.callTool({ name: 'list_providers', arguments: {} })
     expect(r.isError).toBe(true)
-    expect(text(r)).toContain('Access code is wrong or revoked')
+    expect(text(r)).toContain('Access code is wrong, expired, or revoked')
   })
 
   it('withholds a result that would contain a secret value', async () => {

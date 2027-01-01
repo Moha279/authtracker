@@ -14,13 +14,35 @@ export interface Snapshot {
 }
 
 export const AUTH_MESSAGE =
-  'Access code is wrong or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup'
+  'Access code is wrong, expired, or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup'
+export const EXPIRED_MESSAGE =
+  'Access code has expired — create a new one in Settings → Connect AI tool, then run npm run mcp:setup'
 
 export class AuthError extends Error {
-  constructor() { super(AUTH_MESSAGE) }
+  constructor(message = AUTH_MESSAGE) { super(message) }
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const TLS_ERROR_CODES = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+])
+
+// Detects untrusted/invalid TLS certificate failures (such as a local mkcert CA not yet trusted by Node).
+export function isTlsError(err: unknown): boolean {
+  let cur: unknown = err
+  for (let i = 0; i < 4 && cur && typeof cur === 'object'; i++) {
+    const code = (cur as { code?: unknown }).code
+    if (typeof code === 'string' && TLS_ERROR_CODES.has(code)) return true
+    cur = (cur as { cause?: unknown }).cause
+  }
+  return false
+}
 
 // The access code may only travel over https, or plain http to this computer.
 export function checkAppUrl(url: string): URL {
@@ -38,10 +60,21 @@ export async function fetchSnapshot(cfg: { url: string; token: string }, fetchFn
     try {
       // redirect: 'error' so the access code is never sent on to another host.
       res = await fetchFn(new URL(path, base).href, { headers: { authorization: `Bearer ${cfg.token}` }, redirect: 'error' })
-    } catch {
+    } catch (err) {
+      if (isTlsError(err)) {
+        throw new Error(`TLS certificate for ${base.origin} was not trusted. If you use a local CA (such as mkcert), set NODE_EXTRA_CA_CERTS to your CA root certificate file.`)
+      }
       throw new Error(`Could not reach AuthTracker at ${base.origin}. Is it running?`)
     }
-    if (res.status === 401) throw new AuthError()
+    if (res.status === 401) {
+      const err = (await res.json().catch(() => null)) as { error?: unknown } | null
+      throw new AuthError(err?.error === 'token-expired' ? EXPIRED_MESSAGE : AUTH_MESSAGE)
+    }
+    if (res.status === 429) {
+      const wait = res.headers.get('retry-after')
+      const hint = wait && /^\d+$/.test(wait) ? ` Wait ${wait}s and try again.` : ' Wait a moment and try again.'
+      throw new Error(`AuthTracker is temporarily rate-limiting requests (429).${hint}`)
+    }
     if (!res.ok) throw new Error(`AuthTracker answered ${res.status} for ${path}`)
     const body: unknown = await res.json().catch(() => null)
     if (!Array.isArray(body)) throw new Error(`AuthTracker sent an unexpected answer for ${path}`)

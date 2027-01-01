@@ -18,6 +18,7 @@ describe('friendlyError', () => {
     expect(friendlyError(new ApiError(400, 'no-owner'))).toMatch(/first setup/i)
     expect(friendlyError(new ApiError(409, 'stale'))).toBe('This changed on another device — check and try again.')
     expect(friendlyError(new ApiError(400, 'too-large'))).toBe('This value is too big (max 16 KB).')
+    expect(friendlyError(new ApiError(413, 'too-large'))).toBe('This request is too big to save.')
   })
 
   it('maps WebAuthn DOMException names to helpful guidance', () => {

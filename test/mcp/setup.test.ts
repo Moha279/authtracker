@@ -128,8 +128,22 @@ describe('runSetup', () => {
     const { deps, store } = await setup(401)
     const { io, out } = fakeIo(['https://t.example.dev'], ['atk_abc123'])
     expect(await runSetup(io, deps)).toBe(false)
-    expect(out.join('\n')).toContain('That code is wrong or revoked')
+    expect(out.join('\n')).toContain('That code is wrong, expired, or revoked')
     expect(store.map.size).toBe(0)
+  })
+  it('handles expired tokens and 429 rate limiting with clear guidance', async () => {
+    const { deps, store } = await setup(401)
+    deps.fetch = (async () => new Response(JSON.stringify({ error: 'token-expired' }), { status: 401 })) as typeof fetch
+    const exp = fakeIo(['https://t.example.dev'], ['atk_abc123'])
+    expect(await runSetup(exp.io, deps)).toBe(false)
+    expect(exp.out.join('\n')).toContain('That code has expired')
+    expect(store.map.size).toBe(0)
+
+    deps.fetch = (async () => new Response(JSON.stringify({ error: 'too-many-requests' }), { status: 429, headers: { 'retry-after': '30' } })) as typeof fetch
+    const lim = fakeIo(['https://t.example.dev'], ['atk_abc123'])
+    expect(await runSetup(lim.io, deps)).toBe(false)
+    expect(lim.out.join('\n')).toContain('rate-limiting')
+    expect(lim.out.join('\n')).toContain('30s')
   })
   it('gives up after 3 wrong passwords and saves nothing', async () => {
     const { deps, store } = await setup()
@@ -143,10 +157,31 @@ describe('runSetup', () => {
     expect(await runSetup(io, deps)).toBe(false)
     expect(out.join('\n')).toContain('https')
   })
+  it('defaults blank URL to http://localhost:8787 and explains local CA TLS errors', async () => {
+    const { deps, store } = await setup()
+    const v = await createVault('right-password')
+    deps.fetch = (async (u: string | URL | Request) => {
+      expect(String(u)).toBe('http://localhost:8787/api/vault')
+      return Response.json({ salt: v.salt, checkValue: v.checkValue })
+    }) as typeof fetch
+    const ok = fakeIo(['', 'n'], ['atk_abc123', 'right-password'])
+    expect(await runSetup(ok.io, deps)).toBe(true)
+    expect(store.map.get('url')).toBe('http://localhost:8787')
+
+    deps.fetch = (async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' } })
+    }) as typeof fetch
+    const tls = fakeIo(['https://my-pc.local:8787'], ['atk_abc123'])
+    expect(await runSetup(tls.io, deps)).toBe(false)
+    expect(tls.out.join('\n')).toContain('NODE_EXTRA_CA_CERTS')
+  })
 })
 
 describe('mcpAddCommand', () => {
-  it('quotes the path and uses forward slashes', () => {
+  it('quotes the path, uses forward slashes, and includes NODE_EXTRA_CA_CERTS when set', () => {
     expect(mcpAddCommand('C:\\a b', 'C:\\a b\\mcp\\src\\index.ts')).toBe('claude mcp add authtracker -- node "C:/a b/node_modules/tsx/dist/cli.mjs" "C:/a b/mcp/src/index.ts"')
+    expect(mcpAddCommand('C:\\a b', 'C:\\a b\\mcp\\src\\index.ts', 'C:\\certs\\rootCA.pem')).toBe(
+      'claude mcp add -e "NODE_EXTRA_CA_CERTS=C:/certs/rootCA.pem" authtracker -- node "C:/a b/node_modules/tsx/dist/cli.mjs" "C:/a b/mcp/src/index.ts"',
+    )
   })
 })

@@ -70,4 +70,5 @@ function openDeleteProviderConfirm(ctx: KeysContext, p: OpenProvider): void {
     h('p', { class: 'hint' }, deleteProviderText(p.row.name, p.creds.length)),
     error,
     foot(back, del)))
+  back.focus({ preventScroll: true })
 }

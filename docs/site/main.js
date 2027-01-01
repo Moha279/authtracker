@@ -368,26 +368,29 @@ const LINKS = { getIt: "https://github.com/Moha279/authtracker" };
 
   /* ---------- Run tabs and copy buttons ---------- */
   const tabs = $$("[role=tab]");
-  function pick(tab) {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute("aria-selected", String(on));
-      t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  if (tabs.length) {
+    function pick(tab) {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      }
+      window.ScrollTrigger?.refresh();
     }
-    window.ScrollTrigger?.refresh();
-  }
-  tabs.forEach((t, i) => {
-    t.addEventListener("click", () => pick(t));
-    t.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      e.preventDefault();
-      const next = tabs[1 - i]; // two tabs, so both arrows lead to the other one
-      pick(next);
-      next.focus();
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => pick(t));
+      t.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const next = tabs[(i + delta + tabs.length) % tabs.length];
+        pick(next);
+        next.focus();
+      });
     });
-  });
-  pick(tabs[0]);
+    pick(tabs[0]);
+  }
 
   for (const b of $$("[data-copy]")) b.addEventListener("click", async () => {
     try {

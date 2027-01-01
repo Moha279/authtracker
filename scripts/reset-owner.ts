@@ -1,12 +1,14 @@
 // Lost every device? This removes the passkeys and sign-ins so you can set up again: npm run reset-owner
-// Your saved accounts and encrypted API keys stay. The setup secret is in data/setup-secret.txt.
+// Your saved accounts and encrypted API keys stay. The setup secret is in <dataDir>/setup-secret.txt.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openDatabase } from '../src/server/d1'
+import { openDatabase } from '../src/server/db'
+import { resetOwner } from '../src/server/resetOwner'
+import { resolveDataDir } from '../src/server/runtime'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(root, 'data'))
+const dataDir = resolveDataDir(root, process.env.DATA_DIR)
 const dbFile = path.join(dataDir, 'authtracker.db')
 
 if (!fs.existsSync(dbFile)) {
@@ -15,13 +17,13 @@ if (!fs.existsSync(dbFile)) {
 }
 
 const db = openDatabase(dbFile)
-for (const t of ['credentials', 'sessions', 'device_codes', 'challenges']) await db.prepare(`DELETE FROM ${t}`).run()
-await db.prepare('UPDATE access_tokens SET revoked_at = ? WHERE revoked_at IS NULL').bind(new Date().toISOString()).run()
+await resetOwner(db)
 db.close()
 
-const hasSecretFile = fs.existsSync(path.join(dataDir, 'setup-secret.txt'))
+const secretFile = path.join(dataDir, 'setup-secret.txt')
+const hasSecretFile = fs.existsSync(secretFile)
 console.log(
   hasSecretFile
-    ? 'Passkeys, sign-ins, and AI access tokens removed. Start the app and set up again with the setup secret from data/setup-secret.txt.'
-    : 'Passkeys, sign-ins, and AI access tokens removed. Start the app to generate a new setup secret in data/setup-secret.txt (or use your SETUP_SECRET env var).',
+    ? `Passkeys, sign-ins, and AI access tokens removed. Start the app and set up again with the setup secret from ${secretFile}.`
+    : `Passkeys, sign-ins, and AI access tokens removed. Start the app to generate a new setup secret in ${secretFile} (or use your SETUP_SECRET env var).`,
 )
