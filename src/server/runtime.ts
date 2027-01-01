@@ -60,13 +60,19 @@ export function ensureSetupSecret(dataDir: string, envSecret = ''): string {
   return fs.readFileSync(secretFile, 'utf8').trim()
 }
 
+export function resolveBackupDir(dataDir: string, envBackupDir = ''): string {
+  const trimmed = envBackupDir.trim()
+  return trimmed ? path.resolve(trimmed) : path.join(dataDir, 'backups')
+}
+
 // Daily backup of the (already encrypted) data, keeping the newest 14 daily copies.
 // Manual backups (authtracker-manual-*.db) are never deleted by pruning.
-export function runDailyBackup(db: LocalDb, dataDir: string, now = new Date()): void {
-  const dir = path.join(dataDir, 'backups')
+export function runDailyBackup(db: LocalDb, dataDir: string, now = new Date(), backupDir?: string): string {
+  const dir = backupDir ? path.resolve(backupDir) : path.join(dataDir, 'backups')
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = path.join(dir, `authtracker-${now.toISOString().slice(0, 10)}.db`)
   if (!fs.existsSync(file)) db.backupTo(file)
   const old = fs.readdirSync(dir).filter((f) => DAILY_BACKUP.test(f)).sort().slice(0, -14)
   for (const f of old) fs.rmSync(path.join(dir, f))
+  return file
 }

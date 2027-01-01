@@ -192,7 +192,7 @@ If you already use the app locally, first start it and unlock once. Then click t
 4. Open your address, enter the setup secret and create your first passkey.
 5. Choose a vault password. To bring local data across, choose **Restore from backup** instead and type that backup's vault password.
 
-**Updating later:** run `npx wrangler d1 migrations apply DB --remote`, then `npm run deploy`.
+**Updating later:** first back up your database (`npm run backup:d1` or in-app **Download encrypted backup**), then run `npx wrangler d1 migrations apply DB --remote`, then `npm run deploy`.
 
 ## Use it on your phone
 
@@ -223,7 +223,7 @@ The AI **can** see names, labels, notes, logins and email addresses, and the ful
 
 ### Set it up
 
-1. In the app: gear, then **Connect AI tool**, then **Create code**. The code starts with `atk_` and is shown once.
+1. In the app: gear, then **Connect AI tool**, then **Create code**. The code starts with `atk_`, defaults to 90-day expiry (configurable when creating it), and is shown once.
 2. In the project folder, run `npm run mcp:setup`. Enter your app address (for local use `http://localhost:8787`, not `127.0.0.1`), the code and your vault password.
 3. Answer whether to block AI tools from reading `.env` files (see below).
 4. Run the `claude mcp add authtracker ...` line that setup prints.
@@ -262,7 +262,8 @@ Then, in the app, open **Connect AI tool** and click **Revoke** next to the code
 ## Backups and recovery
 
 - **From the app:** gear, then **Download encrypted backup** or **Restore backup**. Keys stay encrypted in the file, but provider names and logins are readable, so store it privately. A backup restores only into the same vault, or into a new app with no vault yet.
-- **Local mode:** a database copy is saved daily in `data/backups` (the newest 14 are kept). `npm run backup` makes one now.
+- **Local mode:** a database copy is saved daily in `data/backups` on the same disk by default (the newest 14 are kept). Set `BACKUP_DIR` to store daily and manual backups on another drive or in a private synced folder. `npm run backup` makes one now.
+- **Cloudflare D1 mode:** AuthTracker does not run the daily local backup job in Workers. Alongside Cloudflare D1 Time Travel, take an off-Cloudflare copy with `npm run backup:d1` or in-app **Download encrypted backup** before migrations and periodically.
 
 **Lost your passkey, running locally:** run `npm run reset-owner`, start the app and set up again with the setup secret.
 
@@ -298,6 +299,8 @@ test         tests
 | `npm start` | Build and run locally on Node |
 | `npm run dev` | Run with wrangler (Cloudflare emulation) |
 | `npm run deploy` | Build and deploy to Cloudflare |
+| `npm run backup` | Save a manual backup of the local SQLite database |
+| `npm run backup:d1` | Export a remote Cloudflare D1 SQL backup locally |
 
 To use `npm run dev`:
 

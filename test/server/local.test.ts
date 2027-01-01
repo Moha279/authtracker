@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import app, { type Env } from '../../src/worker/index'
 import { openDatabase } from '../../src/server/d1'
-import { createGuardedFetch, ensureSetupSecret, resolveOrigin, runDailyBackup } from '../../src/server/runtime'
+import { createGuardedFetch, ensureSetupSecret, resolveBackupDir, resolveOrigin, runDailyBackup } from '../../src/server/runtime'
+import { d1BackupArgs, d1BackupFileName } from '../../scripts/backup-d1'
 import { staticFetcher } from '../../src/server/static'
 import { createSession, hashToken } from '../../src/worker/session'
 
@@ -205,5 +206,34 @@ describe('local runtime, static server, and backups', () => {
     const restored = openDatabase(path.join(backupsDir, 'authtracker-2026-11-20.db'))
     expect(await restored.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='accounts'").first()).toEqual({ name: 'accounts' })
     restored.close()
+  })
+
+  it('supports a custom BACKUP_DIR outside dataDir and validates D1 backup args', async () => {
+    const dataDir = path.join(tmpRoot, 'custom-data')
+    const backupDir = path.join(tmpRoot, 'external-backups')
+    expect(resolveBackupDir(dataDir)).toBe(path.join(dataDir, 'backups'))
+    expect(resolveBackupDir(dataDir, '  ')).toBe(path.join(dataDir, 'backups'))
+    expect(resolveBackupDir(dataDir, backupDir)).toBe(path.resolve(backupDir))
+
+    const fileDb = openDatabase(path.join(dataDir, 'authtracker.db'))
+    fileDb.migrate(path.resolve(import.meta.dirname, '../../migrations'))
+    fs.mkdirSync(backupDir, { recursive: true })
+    for (let day = 1; day <= 14; day++) {
+      fs.writeFileSync(path.join(backupDir, `authtracker-2026-10-${String(day).padStart(2, '0')}.db`), 'old')
+    }
+    const saved = runDailyBackup(fileDb, dataDir, new Date('2026-11-21T10:00:00Z'), backupDir)
+    fileDb.close()
+
+    expect(saved).toBe(path.join(backupDir, 'authtracker-2026-11-21.db'))
+    expect(fs.existsSync(saved)).toBe(true)
+    expect(fs.existsSync(path.join(dataDir, 'backups'))).toBe(false)
+    const daily = fs.readdirSync(backupDir).filter((f) => /^authtracker-\d{4}-\d{2}-\d{2}\.db$/.test(f))
+    expect(daily).toHaveLength(14)
+    expect(daily).not.toContain('authtracker-2026-10-01.db')
+
+    expect(d1BackupFileName(new Date('2026-11-21T10:00:00.000Z'))).toBe('authtracker-d1-2026-11-21T10-00-00-000Z.sql')
+    expect(d1BackupArgs('DB', '/tmp/out.sql')).toEqual(['d1', 'export', 'DB', '--remote', '--output', '/tmp/out.sql'])
+    expect(() => d1BackupArgs('DB --local', '/tmp/out.sql')).toThrow(/Invalid D1 binding/)
+    expect(() => d1BackupArgs('--help', '/tmp/out.sql')).toThrow(/Invalid D1 binding/)
   })
 })

@@ -12,6 +12,7 @@
     "start": "vite build && tsx src/server/index.ts",
     "serve": "tsx src/server/index.ts",
     "backup": "tsx scripts/backup.ts",
+    "backup:d1": "tsx scripts/backup-d1.ts",
     "reset-owner": "tsx scripts/reset-owner.ts",
     "mcp": "tsx mcp/src/index.ts",
     "mcp:setup": "tsx mcp/src/setup.ts",

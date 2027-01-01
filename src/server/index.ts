@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import app, { type Env } from '../worker/index'
 import { openDatabase } from './d1'
-import { createGuardedFetch, ensureSetupSecret, resolveOrigin, runDailyBackup } from './runtime'
+import { createGuardedFetch, ensureSetupSecret, resolveBackupDir, resolveOrigin, runDailyBackup } from './runtime'
 import { staticFetcher } from './static'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -43,9 +43,11 @@ const env: Env = {
 const allowedHost = new URL(RP_ORIGIN).host
 const guarded = createGuardedFetch(app.fetch, env, allowedHost)
 
+const backupDir = resolveBackupDir(dataDir, process.env.BACKUP_DIR)
+
 function safeBackup() {
   try {
-    runDailyBackup(db, dataDir)
+    runDailyBackup(db, dataDir, new Date(), backupDir)
   } catch (err) {
     console.warn('Backup warning:', err)
   }
@@ -60,6 +62,7 @@ const options = useTls
 const server = serve(options as Parameters<typeof serve>[0], () => {
   console.log(`\nAuthTracker is running at ${RP_ORIGIN}`)
   console.log(`Data folder: ${dataDir}`)
+  console.log(`Backup folder: ${backupDir}`)
   db.prepare('SELECT id FROM credentials LIMIT 1').first().then((owner) => {
     if (!owner) console.log(`First setup: open the address above and enter this setup secret:\n  ${SETUP_SECRET}\n`)
   })

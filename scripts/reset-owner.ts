@@ -15,8 +15,11 @@ if (!fs.existsSync(dbFile)) {
 }
 
 const db = openDatabase(dbFile)
-for (const t of ['credentials', 'sessions', 'device_codes', 'challenges']) await db.prepare(`DELETE FROM ${t}`).run()
-await db.prepare('UPDATE access_tokens SET revoked_at = ? WHERE revoked_at IS NULL').bind(new Date().toISOString()).run()
+const revokedAt = new Date().toISOString()
+await db.batch([
+  ...['credentials', 'sessions', 'device_codes', 'challenges'].map((t) => db.prepare(`DELETE FROM ${t}`)),
+  db.prepare('UPDATE access_tokens SET revoked_at = ? WHERE revoked_at IS NULL').bind(revokedAt),
+])
 db.close()
 
 const hasSecretFile = fs.existsSync(path.join(dataDir, 'setup-secret.txt'))
