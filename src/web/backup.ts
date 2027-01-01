@@ -73,6 +73,7 @@ export async function sendRestore(body: RestoreBody): Promise<RestoreResult> {
     }
     if (e instanceof ApiError && e.code === 'invalid') throw new UserMessage("This backup has a row that isn't valid. Nothing was restored.")
     if (e instanceof ApiError && e.code === 'too-many-rows') throw new UserMessage('This backup has too many rows (maximum 10,000). Nothing was restored.')
+    if (e instanceof ApiError && e.code === 'too-large') throw new UserMessage('This backup file is too large (maximum 10 MB). Nothing was restored.')
     throw e
   }
 }
@@ -108,11 +109,11 @@ export async function downloadBackup(): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 5_000)
 }
 
-const MAX_BACKUP_FILE_BYTES = 100 * 1024 * 1024
+const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024
 
 // Read a picked file and check its outline.
 export async function readBackupFile(file: File): Promise<Backup> {
-  if (file.size > MAX_BACKUP_FILE_BYTES) throw new BackupError('That file is too big to be a backup.')
+  if (file.size > MAX_BACKUP_FILE_BYTES) throw new BackupError('That file is too big to be a backup (maximum 10 MB).')
   return parseBackup(await file.text())
 }
 

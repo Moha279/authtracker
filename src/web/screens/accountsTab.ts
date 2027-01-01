@@ -58,7 +58,7 @@ export function renderAccountsTab(el: HTMLElement, links: LoginsLinks, hooks: Hi
   const exportButton = h('button', { type: 'button', class: 'menu-item' }, icon('download'), 'Export CSV')
   exportButton.disabled = true // until a load succeeds, so an empty file is never mistaken for a backup
   const importButton = h('button', { type: 'button', class: 'menu-item' }, icon('upload'), 'Import CSV')
-  const fileInput = h('input', { type: 'file', accept: '.csv,text/csv', hidden: '' })
+  const fileInput = h('input', { type: 'file', accept: '.csv,text/csv', hidden: '', 'aria-label': 'CSV file' })
   const menu = h('div', { class: 'menu', hidden: '' }, exportButton, importButton)
   const statsLine = h('p', { class: 'muted stats' })
   const letters = h('nav', { class: 'letters', 'aria-label': 'Jump to letter', hidden: '' })
@@ -352,6 +352,7 @@ export function renderAccountsTab(el: HTMLElement, links: LoginsLinks, hooks: Hi
       'form',
       { class: 'sheet-body', novalidate: '' },
       h('h3', {}, editing ? 'Edit login' : 'Add a login'),
+      h('p', { class: 'hint' }, 'Logins are stored in plain text so they stay searchable — never save passwords or actual recovery codes here.'),
       field('account-link', 'Website link', linkInput),
       field('account-name', 'Name', nameInput),
       field('account-email', 'Email', emailInput),
@@ -379,14 +380,14 @@ export function renderAccountsTab(el: HTMLElement, links: LoginsLinks, hooks: Hi
         emailInput.focus()
         throw new UserMessage('Add the email you sign in with.')
       }
-      const body = JSON.stringify({
+      const payload = {
         name, url: linkInput.value.trim(), email, method: methods[0], methods,
         tfa: tfaSelect.value as TfaType,
         recoveryLocation: recoveryInput.value.trim(), workspace: workspaceInput.value.trim(), billing: billingInput.value.trim(),
-      })
+      }
       if (editing) {
         try {
-          await api(`/api/accounts/${editing.id}`, { method: 'PUT', body: JSON.stringify({ ...JSON.parse(body), updatedAt: editing.updatedAt }) })
+          await api(`/api/accounts/${editing.id}`, { method: 'PUT', body: JSON.stringify({ ...payload, updatedAt: editing.updatedAt }) })
         } catch (e) {
           // Changed (409) or deleted (404) on another device: this sheet is out of date, so
           // close it, fetch the latest, show that login and say why.
@@ -402,7 +403,7 @@ export function renderAccountsTab(el: HTMLElement, links: LoginsLinks, hooks: Hi
         await load()
         toast('Saved')
       } else {
-        const created = await api<AccountRow>('/api/accounts', { method: 'POST', body })
+        const created = await api<AccountRow>('/api/accounts', { method: 'POST', body: JSON.stringify(payload) })
         dialog.close()
         await load()
         show(created.id)

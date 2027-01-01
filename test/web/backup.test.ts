@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
-import { BackupError, backupFileName, buildBackup, collectBackup, parseBackup, restoreWithPassword, type RestoreBody } from '../../src/web/backup'
+import { describe, expect, it, vi } from 'vitest'
+import { BackupError, backupFileName, buildBackup, collectBackup, parseBackup, readBackupFile, restoreWithPassword, sendRestore, type RestoreBody } from '../../src/web/backup'
 import { createVault } from '../../src/web/vault'
 
 const data = {
@@ -86,5 +86,24 @@ describe('collectBackup', () => {
     await expect(collectBackup(fakeApi([{ id: 'k1' }, { id: 'k2' }]))).rejects.toThrow(
       "2 old keys haven't moved to the new layout yet. Lock and unlock again, then check the banner, before making a backup.",
     )
+  })
+})
+
+describe('backup size limits', () => {
+  it('rejects files over 10 MB before reading them', async () => {
+    const oversized = new File(['x'], 'big.json', { type: 'application/json' })
+    Object.defineProperty(oversized, 'size', { value: 10 * 1024 * 1024 + 1 })
+    await expect(readBackupFile(oversized)).rejects.toThrow(/10 MB/)
+  })
+
+  it('maps server 413 too-large to a clear message', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: 'too-large' }), { status: 413, headers: { 'content-type': 'application/json' } }),
+    )
+    try {
+      await expect(sendRestore(data)).rejects.toThrow('This backup file is too large (maximum 10 MB). Nothing was restored.')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
