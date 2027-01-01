@@ -105,7 +105,7 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
     // redirect: 'error' so the code is never sent on to another host.
     const res = await deps.fetch(new URL('/api/vault', base).href, { headers: { authorization: `Bearer ${token}` }, redirect: 'error' })
     if (res.status === 401) {
-      say('That code is wrong or revoked. Create a new one in Settings -> Connect AI tool.')
+      say('That code is wrong, expired, or revoked. Create a new one in Settings -> Connect AI tool.')
       return false
     }
     if (!res.ok) {

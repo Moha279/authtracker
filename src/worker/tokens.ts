@@ -19,14 +19,17 @@ export function newAccessToken(): string {
   return `atk_${b64}`
 }
 
-// True when the token exists and is not revoked. Also records last_used_at (see above).
+// True when the token exists, is not revoked, and has not expired. Also records last_used_at (see above).
 async function useToken(db: D1Database, token: string, now = new Date()): Promise<boolean> {
   const hash = await hashToken(token)
-  const row = await db.prepare('SELECT id FROM access_tokens WHERE token_hash = ? AND revoked_at IS NULL').bind(hash).first<{ id: string }>()
+  const nowIso = now.toISOString()
+  const row = await db.prepare('SELECT id FROM access_tokens WHERE token_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)')
+    .bind(hash, nowIso)
+    .first<{ id: string }>()
   if (!row) return false
   const cutoff = new Date(now.getTime() - LAST_USED_EVERY_MS).toISOString()
   await db.prepare('UPDATE access_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)')
-    .bind(now.toISOString(), row.id, cutoff)
+    .bind(nowIso, row.id, cutoff)
     .run()
   return true
 }

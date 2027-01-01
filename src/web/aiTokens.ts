@@ -1,5 +1,19 @@
 // Small pure helpers for the "Connect AI tool" screen.
-export type AccessToken = { id: string; label: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
+export type AccessToken = {
+  id: string
+  label: string
+  createdAt: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+  expiresAt?: string | null
+}
+
+export const TOKEN_EXPIRY_OPTIONS = [
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days (recommended)' },
+  { value: '365', label: '1 year' },
+  { value: 'never', label: 'Never' },
+] as const
 
 const date = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -9,6 +23,20 @@ export const createdText = (t: AccessToken) => `Created ${date(t.createdAt)}`
 export function usedText(t: AccessToken): string {
   if (t.revokedAt) return `Revoked ${date(t.revokedAt)}`
   return t.lastUsedAt ? `Last used ${date(t.lastUsedAt)}` : 'Never used'
+}
+
+export const isExpired = (t: AccessToken, now = new Date()): boolean =>
+  Boolean(t.expiresAt && t.expiresAt <= now.toISOString())
+
+export function expiryText(t: AccessToken, now = new Date()): string {
+  if (!t.expiresAt) return 'No expiry'
+  return isExpired(t, now) ? `Expired ${date(t.expiresAt)}` : `Expires ${date(t.expiresAt)}`
+}
+
+export function tokenStatusText(t: AccessToken, now = new Date()): string {
+  if (t.revokedAt) return `${createdText(t)} · ${usedText(t)}`
+  if (isExpired(t, now)) return `${createdText(t)} · ${expiryText(t, now)}`
+  return `${createdText(t)} · ${usedText(t)} · ${expiryText(t, now)}`
 }
 
 // Newest first (the server sends oldest first).

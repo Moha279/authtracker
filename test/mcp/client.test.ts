@@ -35,7 +35,7 @@ describe('fetchSnapshot', () => {
   it('turns a 401 into a readable message without the access code', async () => {
     const err = await fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, fakeFetch(401).fn).catch((e) => e)
     expect(err).toBeInstanceOf(AuthError)
-    expect(err.message).toBe('Access code is wrong or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup')
+    expect(err.message).toBe('Access code is wrong, expired, or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup')
     expect(err.message).not.toContain(TOKEN)
   })
 

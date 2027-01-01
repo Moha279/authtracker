@@ -128,7 +128,7 @@ describe('runSetup', () => {
     const { deps, store } = await setup(401)
     const { io, out } = fakeIo(['https://t.example.dev'], ['atk_abc123'])
     expect(await runSetup(io, deps)).toBe(false)
-    expect(out.join('\n')).toContain('That code is wrong or revoked')
+    expect(out.join('\n')).toContain('That code is wrong, expired, or revoked')
     expect(store.map.size).toBe(0)
   })
   it('gives up after 3 wrong passwords and saves nothing', async () => {

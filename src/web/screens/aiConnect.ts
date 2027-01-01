@@ -1,6 +1,6 @@
 // "Connect AI tool": make a code for an AI tool, copy it once, and revoke old ones.
 import { api, postJson } from '../api'
-import { createdText, defaultLabel, newestFirst, revokeQuestion, usedText, type AccessToken } from '../aiTokens'
+import { TOKEN_EXPIRY_OPTIONS, defaultLabel, expiryText, isExpired, newestFirst, revokeQuestion, tokenStatusText, type AccessToken } from '../aiTokens'
 import { copySecret } from '../clipboard'
 import { closeOnBackdrop, errorBox, h, onClick, onSubmit } from '../dom'
 import { UserMessage } from '../errors'
@@ -42,6 +42,8 @@ export function openAiConnect(): () => void {
     secretEl = null
     const label = h('input', { type: 'text', autocomplete: 'off', maxlength: '80', id: 'ai-label' })
     label.value = defaultLabel((navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform || '')
+    const expirySelect = h('select', { id: 'ai-expiry' }, ...TOKEN_EXPIRY_OPTIONS.map((opt) => h('option', { value: opt.value }, opt.label)))
+    expirySelect.value = '90'
     const error = errorBox()
     const create = h('button', { type: 'submit', class: 'btn primary' }, 'Create code')
     const list = h('div', { class: 'list', 'aria-live': 'polite' })
@@ -49,6 +51,7 @@ export function openAiConnect(): () => void {
       h('h3', {}, 'Connect AI tool'),
       h('p', { class: 'hint' }, INTRO),
       h('div', { class: 'field' }, h('label', { for: 'ai-label' }, 'Name this code'), label),
+      h('div', { class: 'field' }, h('label', { for: 'ai-expiry' }, 'Expires'), expirySelect),
       error,
       h('div', { class: 'foot' }, closeButton(), create),
       h('h3', {}, 'Your codes'),
@@ -56,8 +59,9 @@ export function openAiConnect(): () => void {
     onSubmit(form, create, error, async () => {
       const name = label.value.trim()
       if (!name) throw new UserMessage('Give it a name.')
-      const { token } = await postJson<{ id: string; token: string }>('/api/access-tokens', { label: name })
-      showCreated(token)
+      const expiresInDays = expirySelect.value === 'never' ? null : Number(expirySelect.value)
+      const { token, expiresAt } = await postJson<{ id: string; token: string; expiresAt: string | null }>('/api/access-tokens', { label: name, expiresInDays })
+      showCreated(token, expiresAt)
     })
     show(form)
     if (!dialog.open) dialog.showModal()
@@ -70,9 +74,10 @@ export function openAiConnect(): () => void {
   }
 
   function row(t: AccessToken): HTMLElement {
-    const info = h('div', {}, h('strong', {}, t.label), h('div', { class: 'muted' }, `${createdText(t)} · ${usedText(t)}`))
-    const item = h('div', { class: t.revokedAt ? 'row-actions revoked' : 'row-actions' }, info)
-    if (!t.revokedAt) {
+    const inactive = Boolean(t.revokedAt) || isExpired(t)
+    const info = h('div', {}, h('strong', {}, t.label), h('div', { class: 'muted' }, tokenStatusText(t)))
+    const item = h('div', { class: inactive ? 'row-actions revoked' : 'row-actions' }, info)
+    if (!inactive) {
       const revoke = h('button', { type: 'button', class: 'btn small danger' }, 'Revoke')
       revoke.addEventListener('click', () => showRevoke(t))
       item.appendChild(revoke)
@@ -98,12 +103,15 @@ export function openAiConnect(): () => void {
   }
 
   // The code is shown here once; Copy uses the clipboard helper (it clears after 60 s).
-  function showCreated(token: string) {
+  function showCreated(token: string, expiresAt: string | null) {
     const code = h('pre', { class: 'env' }, token)
     secretEl = code
     const copy = h('button', { type: 'button', class: 'btn primary' }, 'Copy')
     const error = errorBox()
     const status = h('p', { class: 'muted', role: 'status' })
+    const expiryNote = expiresAt
+      ? `${expiryText({ id: '', label: '', createdAt: '', lastUsedAt: null, revokedAt: null, expiresAt })}.`
+      : 'Does not expire — revoke it when you stop using it.'
     onClick(copy, error, async () => {
       await copySecret(async () => token)
       status.textContent = 'Copied. It clears from the clipboard in 1 minute.'
@@ -114,7 +122,8 @@ export function openAiConnect(): () => void {
       h('h3', {}, 'Your new code'),
       h('div', { class: 'warnbox', role: 'alert' }, "You won't see this code again."),
       code,
-      h('p', { class: 'hint' }, 'Next: on your computer run `npm run mcp:setup` in the AuthTracker folder and paste this code.'),
+      h('p', { class: 'hint' }, expiryNote),
+      h('p', { class: 'hint' }, 'Next: on your computer run ', h('code', {}, 'npm run mcp:setup'), ' in the AuthTracker folder and paste this code.'),
       error,
       status,
       h('div', { class: 'foot' }, done, copy)))

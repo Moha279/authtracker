@@ -14,7 +14,7 @@ export interface Snapshot {
 }
 
 export const AUTH_MESSAGE =
-  'Access code is wrong or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup'
+  'Access code is wrong, expired, or revoked — create a new one in Settings → Connect AI tool, then run npm run mcp:setup'
 
 export class AuthError extends Error {
   constructor() { super(AUTH_MESSAGE) }

@@ -26,20 +26,47 @@ async function makeToken(label = 'Claude') {
 }
 
 describe('creating and listing', () => {
-  it('creates an atk_ token shown once, and lists it without token or hash', async () => {
+  it('creates an atk_ token shown once with 90-day default expiry, and lists it without token or hash', async () => {
+    const before = Date.now()
     const res = await call('POST', '/api/access-tokens', cookie, { label: '  Claude  ' })
     expect(res.status).toBe(200)
-    const made = (await res.json()) as { id: string; token: string }
+    const made = (await res.json()) as { id: string; token: string; expiresAt: string | null }
     expect(made.token).toMatch(/^atk_[A-Za-z0-9_-]{43}$/)
+    expect(made.expiresAt).toBeTruthy()
+    const days = (Date.parse(made.expiresAt!) - before) / (24 * 60 * 60 * 1000)
+    expect(days).toBeGreaterThan(89.9)
+    expect(days).toBeLessThanOrEqual(90.01)
 
     const list = await call('GET', '/api/access-tokens', cookie)
     const text = await list.text()
     expect(text).not.toContain(made.token)
     expect(text).not.toContain('token_hash')
     const rows = JSON.parse(text) as Record<string, unknown>[]
-    expect(rows).toEqual([{ id: made.id, label: 'Claude', createdAt: expect.any(String), lastUsedAt: null, revokedAt: null }])
+    expect(rows).toEqual([{
+      id: made.id,
+      label: 'Claude',
+      createdAt: expect.any(String),
+      lastUsedAt: null,
+      revokedAt: null,
+      expiresAt: made.expiresAt,
+    }])
     const stored = await env.DB.prepare('SELECT token_hash FROM access_tokens').first<{ token_hash: string }>()
     expect(text).not.toContain(stored!.token_hash)
+  })
+
+  it('supports custom expiresInDays and explicit null (never expires), and rejects invalid values', async () => {
+    const before = Date.now()
+    const custom = await (await call('POST', '/api/access-tokens', cookie, { label: 'Short', expiresInDays: 30 })).json() as { expiresAt: string }
+    const days = (Date.parse(custom.expiresAt) - before) / (24 * 60 * 60 * 1000)
+    expect(days).toBeGreaterThan(29.9)
+    expect(days).toBeLessThanOrEqual(30.01)
+
+    const never = await (await call('POST', '/api/access-tokens', cookie, { label: 'Never', expiresInDays: null })).json() as { expiresAt: string | null }
+    expect(never.expiresAt).toBeNull()
+
+    for (const expiresInDays of [0, -5, 366, 1.5, '30', true]) {
+      expect((await call('POST', '/api/access-tokens', cookie, { label: 'Bad', expiresInDays })).status, String(expiresInDays)).toBe(400)
+    }
   })
 
   it('rejects empty, blank, non-string and too-long labels', async () => {
@@ -102,6 +129,21 @@ describe('reading with a token', () => {
     const basic = await exports.default.fetch('http://example.com/api/providers', { headers: { authorization: 'Basic abc' } })
     expect(basic.status).toBe(401)
     expect((await call('GET', '/api/providers')).status).toBe(401)
+  })
+
+  it('rejects expired tokens without updating last_used_at and counts failures, while null expiry stays usable', async () => {
+    const { id: expId, token: expToken } = await makeToken('Expired')
+    await env.DB.prepare('UPDATE access_tokens SET expires_at = ? WHERE id = ?')
+      .bind(new Date(Date.now() - 1000).toISOString(), expId)
+      .run()
+
+    expect((await withToken('GET', '/api/providers', expToken)).status).toBe(401)
+    const expRow = await env.DB.prepare('SELECT last_used_at FROM access_tokens WHERE id = ?').bind(expId).first<{ last_used_at: string | null }>()
+    expect(expRow!.last_used_at).toBeNull()
+    expect(authFailures.size()).toBe(1)
+
+    const { token: legacyToken } = await (await call('POST', '/api/access-tokens', cookie, { label: 'Legacy', expiresInDays: null })).json() as { token: string }
+    expect((await withToken('GET', '/api/providers', legacyToken)).status).toBe(200)
   })
 
   it('401 after revoke, and revoke is idempotent; unknown id is 404', async () => {

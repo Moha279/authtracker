@@ -6,14 +6,24 @@ import { MAX_NAME, isObject, readJson } from '../validate'
 
 const accessTokens = new Hono<{ Bindings: Env }>()
 
-type DbToken = { id: string; label: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
+export const DEFAULT_TOKEN_DAYS = 90
+export const MAX_TOKEN_DAYS = 365
+
+type DbToken = { id: string; label: string; created_at: string; last_used_at: string | null; revoked_at: string | null; expires_at: string | null }
 
 // Never includes the token or its hash.
-const toApi = (r: DbToken) => ({ id: r.id, label: r.label, createdAt: r.created_at, lastUsedAt: r.last_used_at, revokedAt: r.revoked_at })
+const toApi = (r: DbToken) => ({
+  id: r.id,
+  label: r.label,
+  createdAt: r.created_at,
+  lastUsedAt: r.last_used_at,
+  revokedAt: r.revoked_at,
+  expiresAt: r.expires_at,
+})
 
 accessTokens.get('/', async (c) => {
   const { results } = await c.env.DB
-    .prepare('SELECT id, label, created_at, last_used_at, revoked_at FROM access_tokens ORDER BY created_at, id')
+    .prepare('SELECT id, label, created_at, last_used_at, revoked_at, expires_at FROM access_tokens ORDER BY created_at, id')
     .all<DbToken>()
   return c.json(results.map(toApi))
 })
@@ -25,12 +35,29 @@ accessTokens.post('/', async (c) => {
   const label = body.label.trim()
   if (!label || label.length > MAX_NAME) return c.json({ error: 'invalid' }, 400)
 
+  const now = new Date()
+  let expiresAt: string | null
+  if (!('expiresInDays' in body) || body.expiresInDays === undefined) {
+    expiresAt = new Date(now.getTime() + DEFAULT_TOKEN_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  } else if (body.expiresInDays === null) {
+    expiresAt = null
+  } else if (
+    typeof body.expiresInDays === 'number' &&
+    Number.isInteger(body.expiresInDays) &&
+    body.expiresInDays >= 1 &&
+    body.expiresInDays <= MAX_TOKEN_DAYS
+  ) {
+    expiresAt = new Date(now.getTime() + body.expiresInDays * 24 * 60 * 60 * 1000).toISOString()
+  } else {
+    return c.json({ error: 'invalid' }, 400)
+  }
+
   const id = crypto.randomUUID()
   const token = newAccessToken()
-  await c.env.DB.prepare('INSERT INTO access_tokens (id, label, token_hash, created_at) VALUES (?, ?, ?, ?)')
-    .bind(id, label, await hashToken(token), new Date().toISOString())
+  await c.env.DB.prepare('INSERT INTO access_tokens (id, label, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, label, await hashToken(token), now.toISOString(), expiresAt)
     .run()
-  return c.json({ id, token })
+  return c.json({ id, token, expiresAt })
 })
 
 // Revoking twice is fine: the first revoke time is kept.
