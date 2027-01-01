@@ -2,12 +2,11 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { hashToken } from '../session'
 import { newAccessToken } from '../tokens'
-import { MAX_NAME, PAYLOAD_TOO_LARGE, isObject, readJson } from '../validate'
+import { DEFAULT_TOKEN_DAYS, MAX_TOKEN_DAYS, PAYLOAD_TOO_LARGE, checkAccessToken, isObject, readJson } from '../validate'
+
+export { DEFAULT_TOKEN_DAYS, MAX_TOKEN_DAYS }
 
 const accessTokens = new Hono<{ Bindings: Env }>()
-
-export const DEFAULT_TOKEN_DAYS = 90
-export const MAX_TOKEN_DAYS = 365
 
 type DbToken = { id: string; label: string; created_at: string; last_used_at: string | null; revoked_at: string | null; expires_at: string | null }
 
@@ -32,31 +31,18 @@ accessTokens.get('/', async (c) => {
 accessTokens.post('/', async (c) => {
   const body = await readJson(c.req.raw)
   if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
-  if (!isObject(body) || typeof body.label !== 'string') return c.json({ error: 'invalid' }, 400)
-  const label = body.label.trim()
-  if (!label || label.length > MAX_NAME) return c.json({ error: 'invalid' }, 400)
+  const fields = isObject(body) ? checkAccessToken(body) : null
+  if (!fields) return c.json({ error: 'invalid' }, 400)
 
   const now = new Date()
-  let expiresAt: string | null
-  if (!('expiresInDays' in body) || body.expiresInDays === undefined) {
-    expiresAt = new Date(now.getTime() + DEFAULT_TOKEN_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  } else if (body.expiresInDays === null) {
-    expiresAt = null
-  } else if (
-    typeof body.expiresInDays === 'number' &&
-    Number.isInteger(body.expiresInDays) &&
-    body.expiresInDays >= 1 &&
-    body.expiresInDays <= MAX_TOKEN_DAYS
-  ) {
-    expiresAt = new Date(now.getTime() + body.expiresInDays * 24 * 60 * 60 * 1000).toISOString()
-  } else {
-    return c.json({ error: 'invalid' }, 400)
-  }
+  const expiresAt = fields.expiresInDays === null
+    ? null
+    : new Date(now.getTime() + fields.expiresInDays * 24 * 60 * 60 * 1000).toISOString()
 
   const id = crypto.randomUUID()
   const token = newAccessToken()
   await c.env.DB.prepare('INSERT INTO access_tokens (id, label, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, label, await hashToken(token), now.toISOString(), expiresAt)
+    .bind(id, fields.label, await hashToken(token), now.toISOString(), expiresAt)
     .run()
   return c.json({ id, token, expiresAt })
 })

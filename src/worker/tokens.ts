@@ -19,19 +19,21 @@ export function newAccessToken(): string {
   return `atk_${b64}`
 }
 
-// True when the token exists, is not revoked, and has not expired. Also records last_used_at (see above).
-async function useToken(db: D1Database, token: string, now = new Date()): Promise<boolean> {
+// Checks whether the token exists and is not revoked. Expired tokens are distinguished from
+// invalid guesses so a naturally expired token does not lock out its replacement.
+async function useToken(db: D1Database, token: string, now = new Date()): Promise<'valid' | 'expired' | 'invalid'> {
   const hash = await hashToken(token)
   const nowIso = now.toISOString()
-  const row = await db.prepare('SELECT id FROM access_tokens WHERE token_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)')
-    .bind(hash, nowIso)
-    .first<{ id: string }>()
-  if (!row) return false
+  const row = await db.prepare('SELECT id, expires_at FROM access_tokens WHERE token_hash = ? AND revoked_at IS NULL')
+    .bind(hash)
+    .first<{ id: string; expires_at: string | null }>()
+  if (!row) return 'invalid'
+  if (row.expires_at && row.expires_at <= nowIso) return 'expired'
   const cutoff = new Date(now.getTime() - LAST_USED_EVERY_MS).toISOString()
   await db.prepare('UPDATE access_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)')
     .bind(nowIso, row.id, cutoff)
     .run()
-  return true
+  return 'valid'
 }
 
 // The one auth check for every /api route after sign-in:
@@ -51,11 +53,17 @@ export const apiAuth: MiddlewareHandler<{ Bindings: Env; Variables: AuthVariable
   if (await isSignedIn(c as unknown as Context<{ Bindings: Env }>)) return next() // a stray header on a signed-in call is not an attack
 
   const allowed = c.req.method === 'GET' && TOKEN_READ_PATHS.has(c.req.path)
-  if (bearer && allowed && (await useToken(c.env.DB, bearer))) {
-    c.set('viaToken', true)
-    return next()
+  if (bearer && allowed) {
+    const state = await useToken(c.env.DB, bearer)
+    if (state === 'valid') {
+      c.set('viaToken', true)
+      return next()
+    }
+    if (state === 'expired') {
+      return c.json({ error: 'token-expired' }, 401)
+    }
   }
-  // An invalid token, or a valid one on a route it may not use, counts as a failure.
+  // An invalid token, or a token on a route it may not use, counts as a failure.
   if (bearer !== null) authFailures.fail(`${clientKey(c)}:token`)
   return c.json({ error: 'unauthenticated' }, 401)
 }

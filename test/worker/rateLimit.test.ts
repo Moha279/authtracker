@@ -66,6 +66,17 @@ describe('limiter bounds', () => {
     limiter.refund('a')
     expect(limiter.blocked('a', 0)).toBe(0)
   })
+
+  it('refreshes LRU order on repeat failures so active blocked clients are not evicted early', () => {
+    const limiter = createFailureLimiter(2, 60_000, 3)
+    limiter.fail('a', 1000)
+    limiter.fail('b', 1000)
+    limiter.fail('c', 1000)
+    limiter.fail('a', 1000) // blocks 'a' and refreshes it past 'b' and 'c'
+    expect(limiter.blocked('a', 1000)).toBeGreaterThan(0)
+    limiter.fail('d', 1000) // full -> evicts 'b', not 'a'
+    expect(limiter.blocked('a', 1000)).toBeGreaterThan(0)
+  })
 })
 
 describe('client keys', () => {

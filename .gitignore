@@ -20,6 +20,7 @@ wrangler.toml
 *.pem
 *.key
 authtracker-backup-*.json
+authtracker-d1-*.sql
 
 # Local agent, research & marketing directories
 .claude/

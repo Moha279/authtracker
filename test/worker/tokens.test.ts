@@ -131,16 +131,20 @@ describe('reading with a token', () => {
     expect((await call('GET', '/api/providers')).status).toBe(401)
   })
 
-  it('rejects expired tokens without updating last_used_at and counts failures, while null expiry stays usable', async () => {
+  it('rejects expired tokens with token-expired without updating last_used_at or locking out replacement', async () => {
     const { id: expId, token: expToken } = await makeToken('Expired')
     await env.DB.prepare('UPDATE access_tokens SET expires_at = ? WHERE id = ?')
       .bind(new Date(Date.now() - 1000).toISOString(), expId)
       .run()
 
-    expect((await withToken('GET', '/api/providers', expToken)).status).toBe(401)
+    for (let i = 0; i < 12; i++) {
+      const res = await withToken('GET', '/api/providers', expToken)
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: 'token-expired' })
+    }
     const expRow = await env.DB.prepare('SELECT last_used_at FROM access_tokens WHERE id = ?').bind(expId).first<{ last_used_at: string | null }>()
     expect(expRow!.last_used_at).toBeNull()
-    expect(authFailures.size()).toBe(1)
+    expect(authFailures.size()).toBe(0)
 
     const { token: legacyToken } = await (await call('POST', '/api/access-tokens', cookie, { label: 'Legacy', expiresInDays: null })).json() as { token: string }
     expect((await withToken('GET', '/api/providers', legacyToken)).status).toBe(200)

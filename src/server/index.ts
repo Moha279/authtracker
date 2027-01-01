@@ -43,6 +43,7 @@ const env: Env = {
 const allowedHost = new URL(RP_ORIGIN).host
 const guarded = createGuardedFetch(app.fetch, env, allowedHost)
 
+const localBackupDir = path.join(dataDir, 'backups')
 const backupDir = resolveBackupDir(dataDir, process.env.BACKUP_DIR)
 
 function safeBackup() {
@@ -62,7 +63,12 @@ const options = useTls
 const server = serve(options as Parameters<typeof serve>[0], () => {
   console.log(`\nAuthTracker is running at ${RP_ORIGIN}`)
   console.log(`Data folder: ${dataDir}`)
-  console.log(`Backup folder: ${backupDir}`)
+  if (path.resolve(backupDir) !== path.resolve(localBackupDir)) {
+    console.log(`Local backups: ${localBackupDir}`)
+    console.log(`External backup mirror: ${backupDir}`)
+  } else {
+    console.log(`Backup folder: ${localBackupDir}`)
+  }
   db.prepare('SELECT id FROM credentials LIMIT 1').first().then((owner) => {
     if (!owner) console.log(`First setup: open the address above and enter this setup secret:\n  ${SETUP_SECRET}\n`)
   })

@@ -35,14 +35,22 @@ function main() {
   const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(root, 'data'))
   const backupDir = resolveBackupDir(dataDir, process.env.BACKUP_DIR)
   fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 })
+  try { fs.chmodSync(backupDir, 0o700) } catch { /* unsupported on some filesystems */ }
 
   const outFile = path.join(backupDir, d1BackupFileName())
   const dbBinding = process.env.D1_BINDING ?? 'DB'
-  execFileSync(process.execPath, [wranglerBin, ...d1BackupArgs(dbBinding, outFile)], {
-    cwd: root,
-    stdio: 'inherit',
-  })
-  try { fs.chmodSync(outFile, 0o600) } catch { /* unsupported on some filesystems */ }
+  const prevUmask = process.platform === 'win32' ? null : process.umask(0o077)
+  try {
+    execFileSync(process.execPath, [wranglerBin, ...d1BackupArgs(dbBinding, outFile)], {
+      cwd: root,
+      stdio: 'inherit',
+    })
+  } finally {
+    if (prevUmask !== null) process.umask(prevUmask)
+    if (fs.existsSync(outFile)) {
+      try { fs.chmodSync(outFile, 0o600) } catch { /* unsupported on some filesystems */ }
+    }
+  }
   console.log(`D1 backup saved: ${outFile}\nAPI keys inside are encrypted with your vault password, while provider names and logins are plaintext — store it privately.`)
 }
 

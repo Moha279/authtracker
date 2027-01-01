@@ -262,7 +262,7 @@ Then, in the app, open **Connect AI tool** and click **Revoke** next to the code
 ## Backups and recovery
 
 - **From the app:** gear, then **Download encrypted backup** or **Restore backup**. Keys stay encrypted in the file, but provider names and logins are readable, so store it privately. A backup restores only into the same vault, or into a new app with no vault yet.
-- **Local mode:** a database copy is saved daily in `data/backups` on the same disk by default (the newest 14 are kept). Set `BACKUP_DIR` to store daily and manual backups on another drive or in a private synced folder. `npm run backup` makes one now.
+- **Local mode:** a database copy is always saved daily in `data/backups` (the newest 14 are kept). Set `BACKUP_DIR` to also mirror daily backups (with an install-scoped filename so shared folders never collide) and save manual backups on another drive or in a private synced folder. `npm run backup` makes one now.
 - **Cloudflare D1 mode:** AuthTracker does not run the daily local backup job in Workers. Alongside Cloudflare D1 Time Travel, take an off-Cloudflare copy with `npm run backup:d1` or in-app **Download encrypted backup** before migrations and periodically.
 
 **Lost your passkey, running locally:** run `npm run reset-owner`, start the app and set up again with the setup secret.

@@ -25,6 +25,7 @@ import {
 const USER_NAME = 'owner'
 const USER_ID = new TextEncoder().encode('authtracker-owner')
 const CHALLENGE_MINUTES = 5
+const MAX_LIVE_LOGIN_CHALLENGES = 1000
 
 type Kind = 'register' | 'login'
 type ChallengeRow = { challenge: string; device_code: string | null }
@@ -45,6 +46,16 @@ async function saveChallenge(db: D1Database, challenge: string, kind: Kind, devi
   await db.prepare('INSERT INTO challenges (id, challenge, kind, expires_at, device_code) VALUES (?, ?, ?, ?, ?)')
     .bind(challenge, challenge, kind, expires.toISOString(), deviceCode)
     .run()
+  if (kind === 'login') {
+    await db.prepare(
+      `DELETE FROM challenges
+       WHERE kind = 'login' AND id NOT IN (
+         SELECT id FROM challenges WHERE kind = 'login' ORDER BY expires_at DESC, rowid DESC LIMIT ?
+       )`,
+    )
+      .bind(MAX_LIVE_LOGIN_CHALLENGES)
+      .run()
+  }
 }
 
 // Find the challenge the browser signed and delete it, so it can be used only once.

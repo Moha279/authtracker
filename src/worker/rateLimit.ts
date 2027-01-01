@@ -35,6 +35,9 @@ export function createFailureLimiter(max: number, windowMs: number, maxKeys = 50
       const entry = live(key, now)
       if (entry) {
         entry.count++
+        // Refresh insertion order (LRU) so active blocked clients are not evicted early.
+        entries.delete(key)
+        entries.set(key, entry)
         return
       }
       while (entries.size >= maxKeys) entries.delete(entries.keys().next().value as string) // oldest first

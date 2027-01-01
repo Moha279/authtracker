@@ -5,6 +5,7 @@ import {
   MAX_CHECK_VALUE,
   MAX_NAME,
   MAX_RESTORE_BYTES,
+  MAX_RESTORE_ROWS,
   PAYLOAD_TOO_LARGE,
   checkAccount,
   checkBlob,
@@ -18,7 +19,6 @@ import {
 
 const restore = new Hono<{ Bindings: Env }>()
 
-const MAX_ROWS = 10_000
 const MAX_ID = 100
 
 type Provider = { id: string; name: string; meta: string; createdAt: string; updatedAt: string }
@@ -112,14 +112,14 @@ restore.post('/', async (c) => {
   if (!isObject(vault) || !isBase64(vault.salt) || !isCiphertext(vault.checkValue) || vault.checkValue.length > MAX_CHECK_VALUE) {
     return c.json({ error: 'invalid' }, 400)
   }
-  if ([body.providers, body.credentials, body.accounts].some((l) => Array.isArray(l) && l.length > MAX_ROWS)) {
+  if ([body.providers, body.credentials, body.accounts].some((l) => Array.isArray(l) && l.length > MAX_RESTORE_ROWS)) {
     return c.json({ error: 'too-many-rows' }, 400)
   }
   const providers = checkList(body.providers, checkProvider)
   const credentials = checkList(body.credentials, checkCredential)
   const accounts = checkList(body.accounts, checkAccountRow)
   if (!providers || !credentials || !accounts) return c.json({ error: 'invalid' }, 400)
-  if (providers.length + credentials.length + accounts.length > MAX_ROWS) return c.json({ error: 'too-many-rows' }, 400)
+  if (providers.length + credentials.length + accounts.length > MAX_RESTORE_ROWS) return c.json({ error: 'too-many-rows' }, 400)
 
   // Never mix two vaults: an existing vault must have the same salt and check value.
   const db = c.env.DB

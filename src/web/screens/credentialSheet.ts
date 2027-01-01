@@ -468,7 +468,7 @@ export function openEnvCopySheet(ctx: KeysContext, p: OpenProvider, startEnv: En
         ? [h('div', { class: 'warnbox' }, icon('alert'), `These are ${ENV_LABEL[env].toLowerCase()} keys. Paste them only into a private file that is in .gitignore.`)]
         : []),
       h('pre', { class: 'env' }, lines.join('\n') || '# Nothing with a .env name in this environment'),
-      h('p', { class: 'hint' }, 'Real values are copied, masked here. The clipboard is cleared after 60 seconds.'),
+      h('p', { class: 'hint' }, "Real values are copied, masked here. We'll try to clear the clipboard after 60 seconds."),
     )
   }
 
@@ -479,7 +479,7 @@ export function openEnvCopySheet(ctx: KeysContext, p: OpenProvider, startEnv: En
     // Decrypt now, straight into the clipboard.
     await copySecret(async () => envLines(await Promise.all(chosen.map((c) => openCredential(ctx.key, c.row.data)))))
     ctx.dialog.close()
-    ctx.toast('Copied .env lines. Clears from the clipboard in 60 seconds.', 4_000)
+    ctx.toast("Copied .env lines. We'll try to clear the clipboard in 60 seconds.", 4_000)
   })
 
   draw()

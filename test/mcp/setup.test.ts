@@ -131,6 +131,20 @@ describe('runSetup', () => {
     expect(out.join('\n')).toContain('That code is wrong, expired, or revoked')
     expect(store.map.size).toBe(0)
   })
+  it('handles expired tokens and 429 rate limiting with clear guidance', async () => {
+    const { deps, store } = await setup(401)
+    deps.fetch = (async () => new Response(JSON.stringify({ error: 'token-expired' }), { status: 401 })) as typeof fetch
+    const exp = fakeIo(['https://t.example.dev'], ['atk_abc123'])
+    expect(await runSetup(exp.io, deps)).toBe(false)
+    expect(exp.out.join('\n')).toContain('That code has expired')
+    expect(store.map.size).toBe(0)
+
+    deps.fetch = (async () => new Response(JSON.stringify({ error: 'too-many-requests' }), { status: 429, headers: { 'retry-after': '30' } })) as typeof fetch
+    const lim = fakeIo(['https://t.example.dev'], ['atk_abc123'])
+    expect(await runSetup(lim.io, deps)).toBe(false)
+    expect(lim.out.join('\n')).toContain('rate-limiting')
+    expect(lim.out.join('\n')).toContain('30s')
+  })
   it('gives up after 3 wrong passwords and saves nothing', async () => {
     const { deps, store } = await setup()
     const { io } = fakeIo(['https://t.example.dev'], ['atk_abc123', 'a', 'b', 'c'])

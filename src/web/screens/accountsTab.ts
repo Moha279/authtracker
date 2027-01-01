@@ -301,6 +301,7 @@ export function renderAccountsTab(el: HTMLElement, links: LoginsLinks, hooks: Hi
       h('p', { class: 'hint' }, deleteLoginText(row.name, linkedCount)),
       sheetError,
       h('div', { class: 'foot' }, cancel, confirm)))
+    cancel.focus({ preventScroll: true })
   }
 
   // The Add / Edit sheet. Pass a row to edit it.

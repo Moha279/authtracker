@@ -1,5 +1,6 @@
 // "Connect AI tool": make a code for an AI tool, copy it once, and revoke old ones.
 import { api, postJson } from '../api'
+import { DEFAULT_TOKEN_DAYS } from '../../shared/limits'
 import { TOKEN_EXPIRY_OPTIONS, defaultLabel, expiryText, isExpired, newestFirst, revokeQuestion, tokenStatusText, type AccessToken } from '../aiTokens'
 import { copySecret } from '../clipboard'
 import { closeOnBackdrop, errorBox, h, onClick, onSubmit } from '../dom'
@@ -8,7 +9,7 @@ import { UserMessage } from '../errors'
 const INTRO = 'This code lets AI tools on this computer read your key names and write .env files. They never see secret values.'
 
 // Opens the sheet. Returns a function that closes it and wipes any code from the page.
-export function openAiConnect(): () => void {
+export function openAiConnect(returnFocusTo?: HTMLElement): () => void {
   const dialog = h('dialog', { class: 'kt-sheet' })
   const wrap = h('div', { class: 'kt' }, dialog)
   document.body.appendChild(wrap)
@@ -20,6 +21,7 @@ export function openAiConnect(): () => void {
     secretEl = null
     dialog.replaceChildren()
     wrap.remove()
+    returnFocusTo?.focus({ preventScroll: true })
   }
   dialog.addEventListener('close', finish)
   closeOnBackdrop(dialog)
@@ -43,7 +45,7 @@ export function openAiConnect(): () => void {
     const label = h('input', { type: 'text', autocomplete: 'off', maxlength: '80', id: 'ai-label' })
     label.value = defaultLabel((navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform || '')
     const expirySelect = h('select', { id: 'ai-expiry' }, ...TOKEN_EXPIRY_OPTIONS.map((opt) => h('option', { value: opt.value }, opt.label)))
-    expirySelect.value = '90'
+    expirySelect.value = String(DEFAULT_TOKEN_DAYS)
     const error = errorBox()
     const create = h('button', { type: 'submit', class: 'btn primary' }, 'Create code')
     const list = h('div', { class: 'list', 'aria-live': 'polite' })
@@ -78,7 +80,7 @@ export function openAiConnect(): () => void {
     const info = h('div', {}, h('strong', {}, t.label), h('div', { class: 'muted' }, tokenStatusText(t)))
     const item = h('div', { class: inactive ? 'row-actions revoked' : 'row-actions' }, info)
     if (!inactive) {
-      const revoke = h('button', { type: 'button', class: 'btn small danger' }, 'Revoke')
+      const revoke = h('button', { type: 'button', class: 'btn small danger', 'aria-label': `Revoke ${t.label}` }, 'Revoke')
       revoke.addEventListener('click', () => showRevoke(t))
       item.appendChild(revoke)
     }
@@ -100,9 +102,10 @@ export function openAiConnect(): () => void {
       h('p', { class: 'hint' }, revokeQuestion(t.label)),
       error,
       h('div', { class: 'foot' }, back, yes)))
+    back.focus({ preventScroll: true })
   }
 
-  // The code is shown here once; Copy uses the clipboard helper (it clears after 60 s).
+  // The code is shown here once; Copy uses the clipboard helper (tries to clear after 60 s).
   function showCreated(token: string, expiresAt: string | null) {
     const code = h('pre', { class: 'env' }, token)
     secretEl = code
@@ -110,11 +113,11 @@ export function openAiConnect(): () => void {
     const error = errorBox()
     const status = h('p', { class: 'muted', role: 'status' })
     const expiryNote = expiresAt
-      ? `${expiryText({ id: '', label: '', createdAt: '', lastUsedAt: null, revokedAt: null, expiresAt })}.`
+      ? `${expiryText(expiresAt)}.`
       : 'Does not expire — revoke it when you stop using it.'
     onClick(copy, error, async () => {
       await copySecret(async () => token)
-      status.textContent = 'Copied. It clears from the clipboard in 1 minute.'
+      status.textContent = "Copied. We'll try to clear it from the clipboard in 1 minute."
     })
     const done = h('button', { type: 'button', class: 'btn' }, 'Done')
     done.addEventListener('click', () => void showList())
@@ -127,6 +130,7 @@ export function openAiConnect(): () => void {
       error,
       status,
       h('div', { class: 'foot' }, done, copy)))
+    copy.focus({ preventScroll: true })
   }
 
   void showList()

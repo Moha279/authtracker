@@ -66,7 +66,7 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
     try {
       await copySecret(async () => rawCode)
       copyCode.textContent = 'Copied'
-      status.textContent = 'Device code copied. Clears from the clipboard in 1 minute.'
+      status.textContent = "Device code copied. We'll try to clear it from the clipboard in 1 minute."
     } catch {
       copyCode.textContent = "Couldn't copy"
     }
@@ -84,7 +84,7 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
   connectAi.addEventListener('click', () => {
     closeMenu()
     closeAi?.()
-    closeAi = openAiConnect()
+    closeAi = openAiConnect(toggle)
   })
 
   // Same path as the idle timer, plus forgetting "last active" so a page reload stays locked.
@@ -96,8 +96,8 @@ export function settingsMenu(onSignedOut: () => void, onLock: () => void, onRest
 
   onClick(download, error, async () => {
     status.textContent = ''
-    await downloadBackup()
-    status.textContent = 'Backup downloaded.'
+    const warning = await downloadBackup()
+    status.textContent = warning ? `Backup downloaded. ${warning}` : 'Backup downloaded.'
   })
 
   restore.addEventListener('click', () => fileInput.click())

@@ -105,7 +105,16 @@ export async function runSetup(io: SetupIo, deps: SetupDeps): Promise<boolean> {
     // redirect: 'error' so the code is never sent on to another host.
     const res = await deps.fetch(new URL('/api/vault', base).href, { headers: { authorization: `Bearer ${token}` }, redirect: 'error' })
     if (res.status === 401) {
-      say('That code is wrong, expired, or revoked. Create a new one in Settings -> Connect AI tool.')
+      const err = (await res.json().catch(() => null)) as { error?: unknown } | null
+      say(err?.error === 'token-expired'
+        ? 'That code has expired. Create a new one in Settings -> Connect AI tool.'
+        : 'That code is wrong, expired, or revoked. Create a new one in Settings -> Connect AI tool.')
+      return false
+    }
+    if (res.status === 429) {
+      const wait = res.headers.get('retry-after')
+      const hint = wait && /^\d+$/.test(wait) ? ` Wait ${wait}s and try again.` : ' Wait a moment and try again.'
+      say(`AuthTracker is temporarily rate-limiting requests (429).${hint}`)
       return false
     }
     if (!res.ok) {

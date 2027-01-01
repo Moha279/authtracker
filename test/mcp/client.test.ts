@@ -43,6 +43,17 @@ describe('fetchSnapshot', () => {
     await expect(fetchSnapshot({ url: 'http://tracker.example.com', token: TOKEN }, fakeFetch().fn)).rejects.toThrow(/https/)
   })
 
+  it('turns a 401 token-expired and 429 into clear messages without the access code', async () => {
+    const expiredFn = (async () => new Response(JSON.stringify({ error: 'token-expired' }), { status: 401 })) as typeof fetch
+    const expiredErr = await fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, expiredFn).catch((e) => e)
+    expect(expiredErr).toBeInstanceOf(AuthError)
+    expect(expiredErr.message).toContain('has expired')
+    expect(expiredErr.message).not.toContain(TOKEN)
+
+    const limitedFn = (async () => new Response(JSON.stringify({ error: 'too-many-requests' }), { status: 429, headers: { 'retry-after': '42' } })) as typeof fetch
+    await expect(fetchSnapshot({ url: 'http://localhost:8787', token: TOKEN }, limitedFn)).rejects.toThrow(/429.*42s/)
+  })
+
   it('reports other server errors by status', async () => {
     await expect(fetchSnapshot({ url: 'http://127.0.0.1:3000', token: TOKEN }, fakeFetch(500).fn)).rejects.toThrow(/500/)
   })

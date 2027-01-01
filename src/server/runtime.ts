@@ -5,6 +5,7 @@ import type { Env } from '../worker/index'
 import type { LocalDb } from './d1'
 
 const DAILY_BACKUP = /^authtracker-\d{4}-\d{2}-\d{2}\.db$/
+const INSTALL_ID = /^[a-f0-9]{12}$/
 
 // Builds the expected WebAuthn origin, omitting default ports (:80 / :443).
 export function resolveOrigin(rpId: string, port: number, useTls: boolean, explicitOrigin?: string): string {
@@ -65,14 +66,61 @@ export function resolveBackupDir(dataDir: string, envBackupDir = ''): string {
   return trimmed ? path.resolve(trimmed) : path.join(dataDir, 'backups')
 }
 
+function ensureInstallId(dataDir: string): string {
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 })
+  const idFile = path.join(dataDir, 'install-id.txt')
+  if (fs.existsSync(idFile)) {
+    const existing = fs.readFileSync(idFile, 'utf8').trim()
+    if (INSTALL_ID.test(existing)) return existing
+  }
+  const id = crypto.randomBytes(6).toString('hex')
+  fs.writeFileSync(idFile, id, { mode: 0o600 })
+  try { fs.chmodSync(idFile, 0o600) } catch { /* unsupported on some filesystems */ }
+  return id
+}
+
+function copyAtomic(src: string, dest: string): void {
+  const tmp = `${dest}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`
+  try {
+    fs.copyFileSync(src, tmp, fs.constants.COPYFILE_EXCL)
+    try { fs.chmodSync(tmp, 0o600) } catch { /* unsupported on some filesystems */ }
+    fs.renameSync(tmp, dest)
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }) } catch { /* ignore cleanup error */ }
+    throw err
+  }
+}
+
+function pruneBackups(dir: string, pattern: RegExp, keep = 14): void {
+  const old = fs.readdirSync(dir).filter((f) => pattern.test(f)).sort().slice(0, -keep)
+  for (const f of old) fs.rmSync(path.join(dir, f))
+}
+
 // Daily backup of the (already encrypted) data, keeping the newest 14 daily copies.
+// Always saves a local copy in data/backups; if an external BACKUP_DIR is configured,
+// mirrors there too with an install-scoped filename so shared folders never collide.
 // Manual backups (authtracker-manual-*.db) are never deleted by pruning.
 export function runDailyBackup(db: LocalDb, dataDir: string, now = new Date(), backupDir?: string): string {
-  const dir = backupDir ? path.resolve(backupDir) : path.join(dataDir, 'backups')
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const file = path.join(dir, `authtracker-${now.toISOString().slice(0, 10)}.db`)
-  if (!fs.existsSync(file)) db.backupTo(file)
-  const old = fs.readdirSync(dir).filter((f) => DAILY_BACKUP.test(f)).sort().slice(0, -14)
-  for (const f of old) fs.rmSync(path.join(dir, f))
-  return file
+  const localDir = path.join(dataDir, 'backups')
+  fs.mkdirSync(localDir, { recursive: true, mode: 0o700 })
+  try { fs.chmodSync(localDir, 0o700) } catch { /* unsupported on some filesystems */ }
+  const day = now.toISOString().slice(0, 10)
+  const localFile = path.join(localDir, `authtracker-${day}.db`)
+  if (!fs.existsSync(localFile)) db.backupTo(localFile)
+  pruneBackups(localDir, DAILY_BACKUP)
+
+  const extraDir = resolveBackupDir(dataDir, backupDir)
+  if (path.resolve(extraDir) !== path.resolve(localDir)) {
+    try {
+      const installId = ensureInstallId(dataDir)
+      fs.mkdirSync(extraDir, { recursive: true, mode: 0o700 })
+      try { fs.chmodSync(extraDir, 0o700) } catch { /* unsupported on some filesystems */ }
+      const extraFile = path.join(extraDir, `authtracker-${installId}-${day}.db`)
+      if (!fs.existsSync(extraFile)) copyAtomic(localFile, extraFile)
+      pruneBackups(extraDir, new RegExp(`^authtracker-${installId}-\\d{4}-\\d{2}-\\d{2}\\.db$`))
+    } catch (err) {
+      console.warn('External backup warning:', err)
+    }
+  }
+  return localFile
 }

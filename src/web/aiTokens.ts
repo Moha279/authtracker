@@ -28,15 +28,15 @@ export function usedText(t: AccessToken): string {
 export const isExpired = (t: AccessToken, now = new Date()): boolean =>
   Boolean(t.expiresAt && t.expiresAt <= now.toISOString())
 
-export function expiryText(t: AccessToken, now = new Date()): string {
-  if (!t.expiresAt) return 'No expiry'
-  return isExpired(t, now) ? `Expired ${date(t.expiresAt)}` : `Expires ${date(t.expiresAt)}`
+export function expiryText(expiresAt: string | null | undefined, now = new Date()): string {
+  if (!expiresAt) return 'No expiry'
+  return expiresAt <= now.toISOString() ? `Expired ${date(expiresAt)}` : `Expires ${date(expiresAt)}`
 }
 
 export function tokenStatusText(t: AccessToken, now = new Date()): string {
   if (t.revokedAt) return `${createdText(t)} · ${usedText(t)}`
-  if (isExpired(t, now)) return `${createdText(t)} · ${expiryText(t, now)}`
-  return `${createdText(t)} · ${usedText(t)} · ${expiryText(t, now)}`
+  if (isExpired(t, now)) return `${createdText(t)} · ${expiryText(t.expiresAt, now)}`
+  return `${createdText(t)} · ${usedText(t)} · ${expiryText(t.expiresAt, now)}`
 }
 
 // Newest first (the server sends oldest first).

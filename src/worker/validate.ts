@@ -1,6 +1,8 @@
+import { DEFAULT_TOKEN_DAYS, MAX_RESTORE_BYTES, MAX_RESTORE_ROWS, MAX_TOKEN_DAYS } from '../shared/limits'
 import { SIGN_IN_METHODS, TFA_TYPES, type KeyType, type SignInMethod, type TfaType } from '../shared/types'
 import { normalizeProvider } from '../shared/providers'
 
+export { DEFAULT_TOKEN_DAYS, MAX_RESTORE_BYTES, MAX_RESTORE_ROWS, MAX_TOKEN_DAYS }
 export const MAX_NAME = 200
 export const MAX_EMAIL = 320
 export const MAX_URL = 2048
@@ -8,7 +10,6 @@ export const MAX_CIPHERTEXT = 16_384
 export const MAX_SALT = 128
 export const MAX_CHECK_VALUE = 512
 export const MAX_IMPORT_ROWS = 5_000
-export const MAX_RESTORE_BYTES = 10 * 1024 * 1024
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 export const MAX_REQUEST_BYTES = 128 * 1024
 export const MAX_JSON_CHUNK_BYTES = 500_000
@@ -135,6 +136,29 @@ export function checkAccount(o: Record<string, unknown>, partial = false): Parti
     }
   }
   return out
+}
+
+export type AccessTokenFields = { label: string; expiresInDays: number | null }
+
+export function checkAccessToken(o: Record<string, unknown>): AccessTokenFields | null {
+  if (typeof o.label !== 'string') return null
+  const label = o.label.trim()
+  if (!label || label.length > MAX_NAME) return null
+  if (!('expiresInDays' in o) || o.expiresInDays === undefined) {
+    return { label, expiresInDays: DEFAULT_TOKEN_DAYS }
+  }
+  if (o.expiresInDays === null) {
+    return { label, expiresInDays: null }
+  }
+  if (
+    typeof o.expiresInDays === 'number' &&
+    Number.isInteger(o.expiresInDays) &&
+    o.expiresInDays >= 1 &&
+    o.expiresInDays <= MAX_TOKEN_DAYS
+  ) {
+    return { label, expiresInDays: o.expiresInDays }
+  }
+  return null
 }
 
 // Read the JSON body; null when invalid JSON, or PAYLOAD_TOO_LARGE when exceeding maxBytes.

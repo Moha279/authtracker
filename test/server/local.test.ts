@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import app, { type Env } from '../../src/worker/index'
 import { openDatabase } from '../../src/server/d1'
 import { createGuardedFetch, ensureSetupSecret, resolveBackupDir, resolveOrigin, runDailyBackup } from '../../src/server/runtime'
@@ -208,32 +208,82 @@ describe('local runtime, static server, and backups', () => {
     restored.close()
   })
 
-  it('supports a custom BACKUP_DIR outside dataDir and validates D1 backup args', async () => {
+  it('keeps local daily backups and mirrors to BACKUP_DIR with install-scoped names, and validates D1 backup args', async () => {
     const dataDir = path.join(tmpRoot, 'custom-data')
+    const dataDir2 = path.join(tmpRoot, 'custom-data-2')
     const backupDir = path.join(tmpRoot, 'external-backups')
     expect(resolveBackupDir(dataDir)).toBe(path.join(dataDir, 'backups'))
     expect(resolveBackupDir(dataDir, '  ')).toBe(path.join(dataDir, 'backups'))
     expect(resolveBackupDir(dataDir, backupDir)).toBe(path.resolve(backupDir))
 
-    const fileDb = openDatabase(path.join(dataDir, 'authtracker.db'))
-    fileDb.migrate(path.resolve(import.meta.dirname, '../../migrations'))
-    fs.mkdirSync(backupDir, { recursive: true })
-    for (let day = 1; day <= 14; day++) {
-      fs.writeFileSync(path.join(backupDir, `authtracker-2026-10-${String(day).padStart(2, '0')}.db`), 'old')
-    }
-    const saved = runDailyBackup(fileDb, dataDir, new Date('2026-11-21T10:00:00Z'), backupDir)
-    fileDb.close()
+    const fileDb1 = openDatabase(path.join(dataDir, 'authtracker.db'))
+    fileDb1.migrate(path.resolve(import.meta.dirname, '../../migrations'))
+    const saved1 = runDailyBackup(fileDb1, dataDir, new Date('2026-11-21T10:00:00Z'), backupDir)
+    fileDb1.close()
 
-    expect(saved).toBe(path.join(backupDir, 'authtracker-2026-11-21.db'))
-    expect(fs.existsSync(saved)).toBe(true)
-    expect(fs.existsSync(path.join(dataDir, 'backups'))).toBe(false)
-    const daily = fs.readdirSync(backupDir).filter((f) => /^authtracker-\d{4}-\d{2}-\d{2}\.db$/.test(f))
-    expect(daily).toHaveLength(14)
-    expect(daily).not.toContain('authtracker-2026-10-01.db')
+    const fileDb2 = openDatabase(path.join(dataDir2, 'authtracker.db'))
+    fileDb2.migrate(path.resolve(import.meta.dirname, '../../migrations'))
+    const saved2 = runDailyBackup(fileDb2, dataDir2, new Date('2026-11-21T10:00:00Z'), backupDir)
+    fileDb2.close()
+
+    expect(saved1).toBe(path.join(dataDir, 'backups', 'authtracker-2026-11-21.db'))
+    expect(saved2).toBe(path.join(dataDir2, 'backups', 'authtracker-2026-11-21.db'))
+    expect(fs.existsSync(saved1)).toBe(true)
+    expect(fs.existsSync(saved2)).toBe(true)
+
+    const mirrored = fs.readdirSync(backupDir).filter((f) => f.endsWith('-2026-11-21.db'))
+    expect(mirrored).toHaveLength(2)
+    expect(new Set(mirrored).size).toBe(2)
 
     expect(d1BackupFileName(new Date('2026-11-21T10:00:00.000Z'))).toBe('authtracker-d1-2026-11-21T10-00-00-000Z.sql')
     expect(d1BackupArgs('DB', '/tmp/out.sql')).toEqual(['d1', 'export', 'DB', '--remote', '--output', '/tmp/out.sql'])
     expect(() => d1BackupArgs('DB --local', '/tmp/out.sql')).toThrow(/Invalid D1 binding/)
     expect(() => d1BackupArgs('--help', '/tmp/out.sql')).toThrow(/Invalid D1 binding/)
+  })
+
+  it('falls back to local backup when BACKUP_DIR fails, isolates pruning by install id, and recovers corrupted install-id.txt', () => {
+    const dataDir = path.join(tmpRoot, 'fallback-data')
+    const fileDb = openDatabase(path.join(dataDir, 'authtracker.db'))
+    fileDb.migrate(path.resolve(import.meta.dirname, '../../migrations'))
+
+    // 1. External BACKUP_DIR pointing at an existing file fails, but local backup still succeeds with a warning.
+    const notADir = path.join(tmpRoot, 'not-a-dir')
+    fs.writeFileSync(notADir, 'blocker')
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const localFile = runDailyBackup(fileDb, dataDir, new Date('2026-11-22T10:00:00Z'), notADir)
+      expect(localFile).toBe(path.join(dataDir, 'backups', 'authtracker-2026-11-22.db'))
+      expect(fs.existsSync(localFile)).toBe(true)
+      expect(warnSpy).toHaveBeenCalled()
+    } finally {
+      warnSpy.mockRestore()
+    }
+
+    // 2. Corrupted install-id.txt is replaced with a valid 12-hex-char id.
+    const sharedDir = path.join(tmpRoot, 'shared-backups')
+    fs.mkdirSync(sharedDir, { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'install-id.txt'), 'bad..id!')
+    runDailyBackup(fileDb, dataDir, new Date('2026-11-22T10:00:00Z'), sharedDir)
+    const id1 = fs.readFileSync(path.join(dataDir, 'install-id.txt'), 'utf8').trim()
+    expect(id1).toMatch(/^[a-f0-9]{12}$/)
+    expect(fs.existsSync(path.join(sharedDir, `authtracker-${id1}-2026-11-22.db`))).toBe(true)
+
+    // 3. Install-scoped pruning deletes only install 1's oldest mirrored backup and keeps install 2's untouched.
+    const id2 = id1 === '000000000000' ? '111111111111' : '000000000000'
+    for (let day = 1; day <= 14; day++) {
+      fs.writeFileSync(path.join(sharedDir, `authtracker-${id1}-2026-10-${String(day).padStart(2, '0')}.db`), 'old')
+    }
+    const otherInstallFile = path.join(sharedDir, `authtracker-${id2}-2026-10-01.db`)
+    fs.writeFileSync(otherInstallFile, 'other')
+
+    runDailyBackup(fileDb, dataDir, new Date('2026-11-23T10:00:00Z'), sharedDir)
+    fileDb.close()
+
+    const id1Files = fs.readdirSync(sharedDir).filter((f) => new RegExp(`^authtracker-${id1}-\\d{4}-\\d{2}-\\d{2}\\.db$`).test(f)).sort()
+    expect(id1Files).toHaveLength(14)
+    expect(id1Files).not.toContain(`authtracker-${id1}-2026-10-01.db`)
+    expect(id1Files).not.toContain(`authtracker-${id1}-2026-10-02.db`)
+    expect(id1Files).toContain(`authtracker-${id1}-2026-11-23.db`)
+    expect(fs.existsSync(otherInstallFile)).toBe(true)
   })
 })
