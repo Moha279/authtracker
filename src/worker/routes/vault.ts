@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../index'
-import { MAX_CHECK_VALUE, isBase64, isCiphertext, isObject, readJson } from '../validate'
+import { MAX_CHECK_VALUE, PAYLOAD_TOO_LARGE, isBase64, isCiphertext, isObject, readJson } from '../validate'
 
 const vault = new Hono<{ Bindings: Env }>()
 
@@ -12,6 +12,7 @@ vault.get('/', async (c) => {
 // The vault can be set once. After that the salt must never change, or old keys could not be opened.
 vault.put('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body) || !isBase64(body.salt) || !isCiphertext(body.checkValue) || body.checkValue.length > MAX_CHECK_VALUE) {
     return c.json({ error: 'invalid' }, 400)
   }

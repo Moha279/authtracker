@@ -111,6 +111,16 @@ describe('per-client rate limit on failed sign-in attempts', () => {
     for (let i = 0; i < 21; i++) expect((await post('/api/auth/login/options', '10.0.0.5')).status).toBe(200)
   })
 
+  it('caps login/options challenge writes per client without blocking another client', async () => {
+    await addOwner()
+    for (let i = 0; i < 30; i++) expect((await post('/api/auth/login/options', '10.0.2.1')).status).toBe(200)
+    const limited = await post('/api/auth/login/options', '10.0.2.1')
+    expect(limited.status).toBe(429)
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1)
+    expect(await limited.json()).toEqual({ error: 'too-many-requests' })
+    expect((await post('/api/auth/login/options', '10.0.2.2')).status).toBe(200)
+  })
+
   it('wrong setup secret 11 times from client A blocks A, client B with the right secret still gets 200', async () => {
     for (let i = 0; i < 11; i++) await wrongSecret('10.0.0.6')
     expect((await wrongSecret('10.0.0.6')).status).toBe(429)

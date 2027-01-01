@@ -9,8 +9,9 @@ import {
 } from '@simplewebauthn/server'
 import { decodeClientDataJSON } from '@simplewebauthn/server/helpers'
 import type { Env } from '../index'
-import { attemptSucceeded, checkBlocked, startAttempt } from '../rateLimit'
+import { attemptSucceeded, checkBlocked, consumeQuota, loginOptionsLimiter, startAttempt } from '../rateLimit'
 import { canRegister, consumeDeviceCode, createDeviceCode, isDeviceCodeValid, ownerExists } from '../owner'
+import { PAYLOAD_TOO_LARGE, isObject, readJson } from '../validate'
 import {
   clearedSessionCookie,
   createSession,
@@ -31,13 +32,10 @@ type CredentialRow = { id: string; public_key: ArrayBuffer | number[]; counter: 
 
 const auth = new Hono<{ Bindings: Env }>()
 
-async function readJson(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const body = await req.json()
-    return body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
+async function readAuthBody(req: Request): Promise<Record<string, unknown> | typeof PAYLOAD_TOO_LARGE> {
+  const raw = await readJson(req)
+  if (raw === PAYLOAD_TOO_LARGE) return PAYLOAD_TOO_LARGE
+  return isObject(raw) ? raw : {}
 }
 
 async function saveChallenge(db: D1Database, challenge: string, kind: Kind, deviceCode: string | null = null) {
@@ -97,7 +95,8 @@ auth.get('/status', async (c) => {
 auth.post('/register/options', async (c) => {
   const limited = startAttempt(c, 'register')
   if (limited) return limited
-  const body = await readJson(c.req.raw)
+  const body = await readAuthBody(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const input = {
     setupSecret: typeof body.setupSecret === 'string' ? body.setupSecret : undefined,
     deviceCode: typeof body.deviceCode === 'string' ? body.deviceCode.replace(/[\s-]+/g, '').toUpperCase() : undefined,
@@ -127,7 +126,8 @@ auth.post('/register/options', async (c) => {
 auth.post('/register/verify', async (c) => {
   const limited = startAttempt(c, 'register')
   if (limited) return limited
-  const body = await readJson(c.req.raw)
+  const body = await readAuthBody(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const row = await takeChallenge(c.env.DB, body, 'register')
   if (!row) return c.json({ error: 'challenge' }, 400)
 
@@ -180,7 +180,7 @@ auth.post('/register/verify', async (c) => {
 })
 
 auth.post('/login/options', async (c) => {
-  const limited = checkBlocked(c, 'login')
+  const limited = checkBlocked(c, 'login') ?? consumeQuota(c, 'login-options', loginOptionsLimiter)
   if (limited) return limited
   const credentials = await allCredentials(c.env.DB)
   if (credentials.length === 0) return c.json({ error: 'no-owner' }, 400)
@@ -196,7 +196,8 @@ auth.post('/login/options', async (c) => {
 auth.post('/login/verify', async (c) => {
   const limited = startAttempt(c, 'login')
   if (limited) return limited
-  const body = await readJson(c.req.raw)
+  const body = await readAuthBody(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const row = await takeChallenge(c.env.DB, body, 'login')
   if (!row) return c.json({ error: 'challenge' }, 400)
 

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { ApiKeyRow } from '../../shared/types'
 import type { Env } from '../index'
-import { checkKey, isObject, readJson, type KeyFields } from '../validate'
+import { PAYLOAD_TOO_LARGE, checkKey, isObject, readJson, type KeyFields } from '../validate'
 
 const keys = new Hono<{ Bindings: Env }>()
 
@@ -19,6 +19,7 @@ keys.get('/', async (c) => {
 
 keys.post('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const fields = isObject(body) ? (checkKey(body) as KeyFields | null) : null
   if (!fields) return c.json({ error: 'invalid' }, 400)
 
@@ -31,6 +32,7 @@ keys.post('/', async (c) => {
 
 keys.put('/:id', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const fields = isObject(body) ? checkKey(body, true) : null
   if (!fields) return c.json({ error: 'invalid' }, 400)
 

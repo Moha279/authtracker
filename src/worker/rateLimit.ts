@@ -56,6 +56,25 @@ export function createFailureLimiter(max: number, windowMs: number, maxKeys = 50
 // 10 failures per client and endpoint, then 15 minutes of waiting.
 export const authFailures = createFailureLimiter(10, 15 * 60_000)
 
+// 30 login challenge requests per client per 5 minutes (prevents unbounded D1 challenge writes).
+export const loginOptionsLimiter = createFailureLimiter(30, 5 * 60_000)
+
+// Count every call against a fixed quota limiter (not refunded on success).
+export function consumeQuota(
+  c: Context,
+  endpoint: string,
+  limiter: ReturnType<typeof createFailureLimiter>,
+): Response | null {
+  const key = `${clientKey(c)}:${endpoint}`
+  const wait = limiter.blocked(key)
+  if (wait) {
+    c.header('Retry-After', String(wait))
+    return c.json({ error: 'too-many-requests' }, 429)
+  }
+  limiter.fail(key)
+  return null
+}
+
 // Call at the very start of a route, before any await. It counts the attempt as a failure right
 // away (so parallel requests cannot all slip through the check) and returns a 429 when blocked.
 // Call attemptSucceeded() when the attempt turns out fine to take that count back.

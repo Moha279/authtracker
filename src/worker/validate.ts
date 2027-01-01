@@ -10,6 +10,7 @@ export const MAX_CHECK_VALUE = 512
 export const MAX_IMPORT_ROWS = 5_000
 export const MAX_RESTORE_BYTES = 10 * 1024 * 1024
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
+export const MAX_REQUEST_BYTES = 128 * 1024
 export const MAX_JSON_CHUNK_BYTES = 500_000
 export const PAYLOAD_TOO_LARGE = Symbol('payload-too-large')
 
@@ -137,8 +138,8 @@ export function checkAccount(o: Record<string, unknown>, partial = false): Parti
 }
 
 // Read the JSON body; null when invalid JSON, or PAYLOAD_TOO_LARGE when exceeding maxBytes.
-export async function readJson(req: Request, maxBytes?: number): Promise<unknown> {
-  if (maxBytes === undefined || !req.body) {
+export async function readJson(req: Request, maxBytes = MAX_REQUEST_BYTES): Promise<unknown> {
+  if (!req.body) {
     try {
       return await req.json()
     } catch {

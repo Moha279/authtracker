@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { CredentialRow } from '../../shared/types'
 import type { Env } from '../index'
-import { checkBlob, isObject, nextUpdatedAt, readJson } from '../validate'
+import { PAYLOAD_TOO_LARGE, checkBlob, isObject, nextUpdatedAt, readJson } from '../validate'
 
 const credentials = new Hono<{ Bindings: Env }>()
 
@@ -18,6 +18,7 @@ credentials.get('/', async (c) => {
 
 credentials.post('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body) || typeof body.providerId !== 'string' || !body.providerId) return c.json({ error: 'invalid' }, 400)
   const check = checkBlob(body.data)
   if (check === 'invalid') return c.json({ error: 'invalid' }, 400)
@@ -36,6 +37,7 @@ credentials.post('/', async (c) => {
 
 credentials.put('/:id', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body) || typeof body.updatedAt !== 'string') return c.json({ error: 'invalid' }, 400)
   const check = checkBlob(body.data)
   if (check === 'invalid') return c.json({ error: 'invalid' }, 400)

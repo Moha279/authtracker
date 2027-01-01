@@ -7,6 +7,7 @@ import {
   MAX_EMAIL,
   MAX_IMPORT_ROWS,
   MAX_NAME,
+  MAX_REQUEST_BYTES,
   MAX_SALT,
   MAX_URL,
 } from '../../src/worker/validate'
@@ -133,5 +134,28 @@ describe('validation limits and large imports', () => {
     const rejected = await call('POST', '/api/accounts/import', cookie, tooMany)
     expect(rejected.status).toBe(400)
     expect(await rejected.json()).toEqual({ error: 'too-many-rows' })
+  })
+
+  it('rejects oversized JSON request bodies with 413 on auth and CRUD routes', async () => {
+    const cookie = await signedInCookie()
+    const oversized = JSON.stringify({ pad: 'x'.repeat(MAX_REQUEST_BYTES + 1) })
+
+    const authRes = await exports.default.fetch('http://example.com/api/auth/register/options', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.60' },
+      body: oversized,
+    })
+    expect(authRes.status).toBe(413)
+    expect(await authRes.json()).toEqual({ error: 'too-large' })
+
+    for (const path of ['/api/accounts', '/api/providers']) {
+      const res = await exports.default.fetch(`http://example.com${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: oversized,
+      })
+      expect(res.status, path).toBe(413)
+      expect(await res.json(), path).toEqual({ error: 'too-large' })
+    }
   })
 })

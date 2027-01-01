@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { hashToken } from '../session'
 import { newAccessToken } from '../tokens'
-import { MAX_NAME, isObject, readJson } from '../validate'
+import { MAX_NAME, PAYLOAD_TOO_LARGE, isObject, readJson } from '../validate'
 
 const accessTokens = new Hono<{ Bindings: Env }>()
 
@@ -31,6 +31,7 @@ accessTokens.get('/', async (c) => {
 // The token is returned once, here. Only its hash is stored.
 accessTokens.post('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body) || typeof body.label !== 'string') return c.json({ error: 'invalid' }, 400)
   const label = body.label.trim()
   if (!label || label.length > MAX_NAME) return c.json({ error: 'invalid' }, 400)

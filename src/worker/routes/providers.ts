@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { ProviderRow } from '../../shared/types'
 import { normalizeProvider } from '../../shared/providers'
 import type { Env } from '../index'
-import { MAX_NAME, checkBlob, isObject, nextUpdatedAt, readJson } from '../validate'
+import { MAX_NAME, PAYLOAD_TOO_LARGE, checkBlob, isObject, nextUpdatedAt, readJson } from '../validate'
 
 const providers = new Hono<{ Bindings: Env }>()
 
@@ -26,6 +26,7 @@ providers.get('/', async (c) => {
 
 providers.post('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body)) return c.json({ error: 'invalid' }, 400)
   const name = cleanName(body.name)
   const meta = checkBlob(body.meta)
@@ -42,6 +43,7 @@ providers.post('/', async (c) => {
 
 providers.put('/:id', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   if (!isObject(body) || typeof body.updatedAt !== 'string') return c.json({ error: 'invalid' }, 400)
   const hasName = 'name' in body
   const hasMeta = 'meta' in body

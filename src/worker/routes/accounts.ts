@@ -106,6 +106,7 @@ accounts.post('/import', async (c) => {
 
 accounts.post('/', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const fields = isObject(body) ? (checkAccount(body) as AccountFields | null) : null
   if (!fields) return c.json({ error: 'invalid' }, 400)
 
@@ -124,6 +125,7 @@ accounts.post('/', async (c) => {
 
 accounts.put('/:id', async (c) => {
   const body = await readJson(c.req.raw)
+  if (body === PAYLOAD_TOO_LARGE) return c.json({ error: 'too-large' }, 413)
   const fields = isObject(body) ? checkAccount(body, true) : null
   if (!isObject(body) || !fields || typeof body.updatedAt !== 'string') return c.json({ error: 'invalid' }, 400)
 
